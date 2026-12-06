@@ -5,9 +5,9 @@ The autonomous agents and their ENS identities.
 ## What's here
 | Path | Status | What it does |
 |---|---|---|
-| `src/researcher.mjs` | 🟡 written, not run on testnet | Analyses EXM/SAFE on-chain, publishes signed reports, serves them only to verified on-chain buyers |
-| `src/trader.mjs` | 🟡 written | ENS discovery → buy → verify hash + signature → LLM proposal → guardrails → HCS audit → swap or refuse |
-| `src/withdraw.mjs` | 🟡 written | Withdraw rebates / revenue |
+| `src/researcher.mjs` | ✅ run on testnet | Analyses EXM/SAFE on-chain, publishes signed reports, serves them only to verified on-chain buyers |
+| `src/trader.mjs` | ✅ run on testnet | ENS discovery → buy → verify hash + signature → LLM proposal → guardrails → HCS audit → swap or refuse |
+| `src/withdraw.mjs` | ✅ run on testnet | Withdraw rebates / revenue |
 | `src/lib/config.mjs` | 🟡 | Env, providers, HBAR units, loads `shared/abi` + `shared/deployments` |
 | `src/lib/ens.mjs` | 🟡 | Live ENS resolution — the text-record keys the agents expect |
 | `src/lib/hcs.mjs` | 🟡 | HCS topic + signed audit messages |
@@ -16,7 +16,7 @@ The autonomous agents and their ENS identities.
 | `src/lib/guardrails.mjs` | ✅ tested | 10 checks that can veto any trade |
 | `src/lib/venue.mjs` | 🟡 | Market snapshot + swap on MiniAMM |
 | `test/guardrails.test.mjs` | ✅ 13 passing | Guardrails, risk scoring, report hashing |
-| `scripts/setup-ens.mjs` | 🟡 written, dry-run on Sepolia | Writes agent subname records (ENSv2) into the parent name's resolver, then checks they resolve |
+| `scripts/setup-ens.mjs` | ✅ run on Sepolia | Writes agent subname records (ENSv2) into the parent name's resolver, then checks they resolve |
 
 ## Commands (from repo root)
 ```bash

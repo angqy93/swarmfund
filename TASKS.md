@@ -42,13 +42,13 @@ How to use this file:
 ## Member B — Agents & ENS
 | # | Task | Status | Target (MYT) | Notes |
 |---|---|---|---|---|
-| B0 | Get Sepolia ETH (faucet) + register a `.eth` name on Sepolia at app.ens.domains | ⬜ | 10:30 | Faucets are slow — start first. ~0.05 Sepolia ETH is plenty. The app (ENSv2) gives the name its own resolver automatically — nothing else to set up |
-| B0b | Get an LLM API key (`ANTHROPIC_API_KEY`) | ⬜ | 10:30 | Without it: `AI_MODE=rules` (labelled rules-only) |
-| B1 | ✅ `agents/scripts/setup-ens.mjs` written (ENSv2: writes subname records into the parent's resolver) and dry-run against Sepolia → **run `npm run setup:ens`** once B0 is done | ⬜ | 13:00 | Re-run after B3 so the `url` record is public. Script checks every name resolves |
-| B2 | Run researcher: `npm run researcher -- --publish` → reports for EXM + SAFE published on-chain | ⬜ | 14:00 | Needs A2–A4 done |
-| B3 | Expose researcher publicly (e.g. `npx localtunnel --port 8787` or deploy to Render) and put URL in ENS `url` record | ⬜ | 14:30 | |
-| B4 | **Run traders** (`npm run trader -- --agent alpha --token SAFE` …): `alpha --token SAFE` → SWAP ✅ ; `beta --token EXM` → REFUSE ✅ ; `gamma --token SAFE` → buys cheaper + alpha gets rebate | ⬜ | 16:00 | Hedera qualifier — do it early |
-| B5 | Rebate withdrawal: `npm run withdraw -- --key TRADER_ALPHA_KEY` | ⬜ | 16:15 | Shows the economics on-chain |
+| B0 | Get Sepolia ETH (faucet) + register a `.eth` name on Sepolia at app.ens.domains | ✅ | 10:30 | `swarmfund-team42.eth` (ENSv2, Sepolia) |
+| B0b | Get an LLM API key (`ANTHROPIC_API_KEY`) | ❌ cut for now | 10:30 | Running `AI_MODE=rules` (labelled rules-only). Add a key later for LLM reasoning in the demo |
+| B1 | `npm run setup:ens` — agent subnames + records on Sepolia (ENSv2) | ✅ | 13:00 | `researcher.` `alpha.` `beta.` `gamma.swarmfund-team42.eth` all resolve. Re-run after B3 to update `url` |
+| B2 | Run researcher: `npm run researcher -- --publish` | ✅ | 14:00 | Report #1 EXM = HIGH, #2 SAFE = LOW ([tx](https://hashscan.io/testnet/transaction/0x09ec1f472763ea434e3c2d620508b17affdd76b0d0b39290969c7b6e6a5e34d7)). HCS #1–2 |
+| B3 | Expose researcher publicly (e.g. `npx localtunnel --port 8787` or deploy to Render) and put URL in `RESEARCHER_PUBLIC_URL`, then re-run `npm run setup:ens` | ⬜ | 14:30 | ENS `url` is still `http://localhost:8787` — works on the machine running the researcher only |
+| B4 | Run traders | ✅ | 16:00 | alpha SAFE → **SWAP** ([tx](https://hashscan.io/testnet/transaction/0xfd260673005a10ab2302a63e6944f1113ea8ff39e3e0ce579e503fe3e72fc402)); beta EXM → **REFUSE** (HIGH risk); gamma SAFE → paid 8 HBAR (not 10) + SWAP ([tx](https://hashscan.io/testnet/transaction/0x7d4de0c4f5dcbd3770a74cab3237a0c3276500d293e15eb20c908ea833a0eb21)). HCS #3–10. Trade size 0.5 HBAR (2 HBAR hit the 3% price-impact guardrail in the 20 HBAR pools — see HCS #3) |
+| B5 | Rebate withdrawal: `npm run withdraw -- --key TRADER_ALPHA_KEY` | ✅ | 16:15 | Alpha withdrew 3.2 HBAR rebate ([tx](https://hashscan.io/testnet/transaction/0xae1ca10458854dd9b8a8a9ceffb6769034ed0d784693c15891d0a9a140a17b74)) |
 | B6 | Unit tests for guardrails + risk scoring | ✅ | — | `agents/test/guardrails.test.mjs`, 13 passing |
 
 ## Member C — Dashboard, demo & submission
@@ -72,8 +72,6 @@ How to use this file:
 - TODO scripts have full specs in their headers: `deploy-hedera.cjs`, `setup-agents.mjs`, `create-hcs-topic.mjs`, `setup-ens.mjs`, `dashboard/app.js`
 
 ## 🚧 Blockers
-- B: after registering the Sepolia ENS name, update `ENS_PARENT_NAME` / `RESEARCHER_ENS` in `.env` and the `TRADER_*_ENS` lines in `.env.agents` (they still say `swarmfund-yourteam.eth`).
-- B: needs a repo-root `.env` with `HEDERA_OPERATOR_ID` / `HEDERA_OPERATOR_KEY` (HCS audit writes — ask A), `SEPOLIA_PRIVATE_KEY`, `ENS_PARENT_NAME`, `RESEARCHER_ENS`, `ANTHROPIC_API_KEY` (or `AI_MODE=rules`).
 - Contract tests on Windows: Hardhat native binding missing (npm optional-deps bug) — agent tests unaffected.
 - _(write here: what's blocked, who can unblock it)_
 

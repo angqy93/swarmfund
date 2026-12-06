@@ -8,14 +8,14 @@ const TRANSFER_TOPIC = ethers.id("Transfer(address,address,uint256)");
 /** Rebuild token balances from Transfer events using the Hedera mirror node. */
 async function holderBalances(tokenAddress, sinceTimestamp) {
   const balances = new Map();
-  let url = `${MIRROR_URL}/api/v1/contracts/${tokenAddress}/results/logs?topic0=${TRANSFER_TOPIC}&order=asc&limit=100`
+  let url = `${MIRROR_URL}/api/v1/contracts/${tokenAddress}/results/logs?order=asc&limit=100` // topic0 filter needs a closed time range on the mirror node, so filter below
     + (sinceTimestamp ? `&timestamp=gte:${sinceTimestamp}` : "");
   let pages = 0;
   while (url && pages++ < 50) {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`mirror node logs ${r.status}`);
     const j = await r.json();
-    for (const l of j.logs || []) {
+    for (const l of (j.logs || []).filter((l) => l.topics[0] === TRANSFER_TOPIC)) {
       const from = ethers.getAddress("0x" + l.topics[1].slice(26));
       const to = ethers.getAddress("0x" + l.topics[2].slice(26));
       const value = BigInt(l.data);

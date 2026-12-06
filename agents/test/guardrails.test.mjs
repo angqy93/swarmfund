@@ -25,7 +25,7 @@ const vetoes = {
   "tampered report": (c) => (c.verification.hashMatches = false),
   "stale report": (c) => (c.report.generatedAt = new Date(Date.now() - 2 * 3600_000).toISOString()),
   "high risk": (c) => (c.report.riskLevel = "HIGH"),
-  "over budget": (c) => (c.spentHbar = 24),
+  "over budget": (c) => (c.spentHbar = c.policy.budgetHbar),
   "thin liquidity": (c) => (c.market.liquidityHbar = 1),
   "price impact": (c) => (c.market.priceImpactBps = 900),
   "duplicate": (c) => (c.alreadyDecided = true),

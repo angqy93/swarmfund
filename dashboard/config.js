@@ -19,9 +19,9 @@ window.SWARMFUND_CONFIG = {
     }
   ],
   "ensNames": [
-    "researcher.swarmfund-yourteam.eth",
-    "alpha.swarmfund-yourteam.eth",
-    "beta.swarmfund-yourteam.eth",
-    "gamma.swarmfund-yourteam.eth"
+    "researcher.swarmfund-team42.eth",
+    "alpha.swarmfund-team42.eth",
+    "beta.swarmfund-team42.eth",
+    "gamma.swarmfund-team42.eth"
   ]
 };
