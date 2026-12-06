@@ -254,7 +254,7 @@ function renderMarket() {
     const verdict = mine && cache[mine.reportId] ? riskBadge(cache[mine.reportId].report.riskLevel) : mine ? `<span class="muted small">owned</span>` : row.best ? lock : "—";
     const research = row.best
       ? `${row.liveCount} live report${row.liveCount > 1 ? "s" : ""}${row.sellers > 1 ? ` · ${row.sellers} sellers` : ""}<br><span class="muted small">latest by ${who(row.latest.researcher)}</span>`
-      : row.reports.length ? `<span class="muted">expired · ${row.reports.length} old</span>` : `<span class="muted">no report yet</span>`;
+      : `<span class="muted">no report for sale</span>`;
     const action = mine ? `<button class="btn btn-sm" data-open="${esc(row.token ?? row.symbol)}">Open</button>`
       : row.best ? `<button class="btn btn-sm btn-gold" data-buy="${esc(row.best.reportId)}">Buy · ${hbar(row.best.currentPrice)} HBAR</button>`
       : `<button class="btn btn-sm" data-request="${esc(row.token ?? row.symbol)}">Request report</button>`;
@@ -292,7 +292,8 @@ function renderDetail() {
   if (!row) { $("detail-body").innerHTML = `<p class="muted">Token not found.</p>`; return; }
   $("detail-title").innerHTML = `${esc(row.symbol)} <span class="muted">${esc(row.name)}</span>`;
   const own = owned();
-  const usable = (r) => own.has(String(r.reportId)) || (!r.expired && isHosted(r.reportId));
+  // Hidden: expired, or content the host can no longer deliver (even if you own it — there's nothing to open).
+  const usable = (r) => Boolean(cache[r.reportId]) || (isHosted(r.reportId) && (own.has(String(r.reportId)) || !r.expired));
   const all = [...row.reports].sort((a, b) => (usable(b) - usable(a)) || Number(b.reportId) - Number(a.reportId));
   const reports = all.filter(usable);
   const hidden = all.length - reports.length;
@@ -310,7 +311,7 @@ function renderDetail() {
         ${myBuy ? ` · you paid ${hbar(myBuy.paid)}, got back <b class="green">${hbar(myBuy.rebates)}</b>` : ""}</p>
       <div class="rep-actions">
         ${mine ? `<button class="btn btn-sm" data-unlock="${esc(r.reportId)}">${c ? "Show report" : "Download & verify"}</button>
-            ${!c && !isHosted(r.reportId) ? `<span class="small red">The host lost this report's content (published before reports were backed up on Hedera).</span>` : ""}`
+`
           : r.expired ? "" : !isHosted(r.reportId) ? `<span class="muted small">no longer available from its host</span>`
           : `<button class="btn btn-sm btn-gold" data-buy="${esc(r.reportId)}">Buy for ${hbar(r.currentPrice)} HBAR</button>`}
         ${r.tx ? `<a class="tx" href="${txUrl(r.tx)}" target="_blank" rel="noopener">on HashScan ↗</a>` : ""}
@@ -336,7 +337,7 @@ function renderDetail() {
     ${chooser}
     <div class="explain small">Buy early, pay least: each report gets cheaper with every buyer, and <b>40% of later sales is paid back to earlier buyers</b> (up to what they paid). The verdict is locked until you buy.</div>
     ${items || `<p class="muted">No research for sale right now — ask the researcher agent for a fresh report.</p>`}
-    ${hidden ? `<p class="muted small">${hidden} older report${hidden > 1 ? "s" : ""} expired or no longer hosted (hidden).</p>` : ""}
+
     <div class="rep-actions">
       <button class="btn btn-sm" data-request="${esc(row.token ?? row.symbol)}">Ask the researcher agent for a fresh report</button>
       <a class="btn btn-sm" href="#sell" data-sell="${esc(row.token ?? row.symbol)}">Sell your own report</a>
@@ -617,7 +618,8 @@ function renderWallet() {
     </div>`;
     return;
   }
-  const a = myActivity(S.reports, me());
+  // Reports whose content the host lost are left out (nothing to open).
+  const a = myActivity(S.reports.filter((r) => cache[r.reportId] || isHosted(r.reportId)), me());
   const net = a.paid - a.rebates;
   el.innerHTML = `<div class="wallet-grid">
     <div class="card">

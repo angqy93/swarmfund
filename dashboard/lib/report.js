@@ -67,9 +67,10 @@ export function marketRows(tokens, reports, { me = null, owned = new Set(), host
   return [...rows.values()].map((row) => {
     const live = row.reports.filter(sellable);
     const best = [...live].sort((a, b) => (a.currentPrice < b.currentPrice ? -1 : a.currentPrice > b.currentPrice ? 1 : Number(b.reportId) - Number(a.reportId)))[0] ?? null;
-    const latest = [...row.reports].sort((a, b) => Number(b.reportId) - Number(a.reportId))[0] ?? null;
+    const latest = [...(hosted ? row.reports.filter((r) => hosted.has(String(r.reportId))) : row.reports)].sort((a, b) => Number(b.reportId) - Number(a.reportId))[0] ?? null;
     const sellers = new Set(row.reports.map((r) => String(r.researcher).toLowerCase()));
-    const mine = row.reports.filter((r) => owned.has(String(r.reportId)) || (me && String(r.researcher).toLowerCase() === me.toLowerCase()));
+    const mine = row.reports.filter((r) => (owned.has(String(r.reportId)) || (me && String(r.researcher).toLowerCase() === me.toLowerCase()))
+      && (!hosted || hosted.has(String(r.reportId))));
     return {
       ...row,
       best, latest,
