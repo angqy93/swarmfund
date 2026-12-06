@@ -42,13 +42,13 @@ How to use this file:
 ## Member B — Agents & ENS
 | # | Task | Status | Target (MYT) | Notes |
 |---|---|---|---|---|
-| B0 | Get Sepolia ETH (faucet) + register a `.eth` name on Sepolia at app.ens.domains | ⬜ | 10:30 | Faucets are slow — start first |
-| B0b | Get an LLM API key (`ANTHROPIC_API_KEY`) | ⬜ | 10:30 | Without it: `AI_MODE=rules` (labelled rules-only) |
-| B1 | Write `agents/scripts/setup-ens.mjs` (spec in file header): subnames `researcher.` `alpha.` `beta.` `gamma.` + text records (`url`, `com.swarmfund.role`, `com.swarmfund.hedera-evm`, `com.swarmfund.marketplace`, `com.swarmfund.hcs-topic`) | ⬜ | 13:00 | Names must resolve; no hard-coded values (ENS rule) |
-| B2 | Run researcher: `npm run researcher -- --publish` → reports for EXM + SAFE published on-chain | ⬜ | 14:00 | Needs A2–A4 done |
-| B3 | Expose researcher publicly (e.g. `npx localtunnel --port 8787` or deploy to Render) and put URL in ENS `url` record | ⬜ | 14:30 | |
-| B4 | **Run traders** (`npm run trader -- --agent alpha --token SAFE` …): `alpha --token SAFE` → SWAP ✅ ; `beta --token EXM` → REFUSE ✅ ; `gamma --token SAFE` → buys cheaper + alpha gets rebate | ⬜ | 16:00 | Hedera qualifier — do it early |
-| B5 | Rebate withdrawal: `npm run withdraw -- --key TRADER_ALPHA_KEY` | ⬜ | 16:15 | Shows the economics on-chain |
+| B0 | Get Sepolia ETH (faucet) + register a `.eth` name on Sepolia at app.ens.domains | ✅ | 10:30 | `swarmfund-team42.eth` (ENSv2, Sepolia) |
+| B0b | Get an LLM API key (`ANTHROPIC_API_KEY`) | ❌ cut for now | 10:30 | Running `AI_MODE=rules` (labelled rules-only). Add a key later for LLM reasoning in the demo |
+| B1 | `npm run setup:ens` — agent subnames + records on Sepolia (ENSv2) | ✅ | 13:00 | `researcher.` `alpha.` `beta.` `gamma.swarmfund-team42.eth` all resolve. Re-run after B3 to update `url` |
+| B2 | Run researcher: `npm run researcher -- --publish` | ✅ | 14:00 | Report #1 EXM = HIGH, #2 SAFE = LOW ([tx](https://hashscan.io/testnet/transaction/0x09ec1f472763ea434e3c2d620508b17affdd76b0d0b39290969c7b6e6a5e34d7)). HCS #1–2 |
+| B3 | Expose researcher publicly + put URL in ENS `url` | ✅ | 14:30 | `https://swarmfund-team42.loca.lt` (localtunnel `--subdomain swarmfund-team42`, same URL on restart). Free tunnel is slow and answers 408/502 to cold requests — traders retry those automatically |
+| B4 | Run traders | ✅ | 16:00 | alpha SAFE → **SWAP** ([tx](https://hashscan.io/testnet/transaction/0xfd260673005a10ab2302a63e6944f1113ea8ff39e3e0ce579e503fe3e72fc402)); beta EXM → **REFUSE** (HIGH risk); gamma SAFE → paid 8 HBAR (not 10) + SWAP ([tx](https://hashscan.io/testnet/transaction/0x7d4de0c4f5dcbd3770a74cab3237a0c3276500d293e15eb20c908ea833a0eb21)). HCS #3–10. Trade size 0.5 HBAR (2 HBAR hit the 3% price-impact guardrail in the 20 HBAR pools — see HCS #3) |
+| B5 | Rebate withdrawal: `npm run withdraw -- --key TRADER_ALPHA_KEY` | ✅ | 16:15 | Alpha withdrew 3.2 HBAR rebate ([tx](https://hashscan.io/testnet/transaction/0xae1ca10458854dd9b8a8a9ceffb6769034ed0d784693c15891d0a9a140a17b74)) |
 | B6 | Unit tests for guardrails + risk scoring | ✅ | — | `agents/test/guardrails.test.mjs`, 13 passing |
 
 ## Member C — Dashboard, demo & submission
@@ -59,7 +59,7 @@ How to use this file:
 | C3 | Deploy dashboard publicly (Vercel / Netlify / GitHub Pages) → **live demo URL** | ⬜ | 18:00 | Required by ENS track |
 | C4 | Finish `README.md`: problem, solution, economics table, architecture, sponsor integrations with file/line links, HashScan links, setup | ⬜ | 20:00 | |
 | C5 | Complete `AI_USAGE.md` (template exists) | ⬜ | 20:30 | ETHGlobal requirement |
-| C6 | Record demo video (≤4 min) following `docs/demo-script.md`: problem → 3 agents buy → prices fall + rebates → SAFE swap executes → EXM refused → HCS log → ENS profile | ⬜ | 22:30 | Hedera needs: agent making a decision and acting on it |
+| C6 | Record demo video (≤4 min) following `docs/demo-script.md`: problem → 3 agents buy → prices fall + rebates → SAFE swap executes → EXM refused → HCS log → ENS profile | ⬜ | 22:30 | Hedera needs: agent making a decision and acting on it. **First follow `agents/README.md` → "Before recording the demo"** (reports go stale after 1 hour) |
 | C7 | Go through `docs/submission-checklist.md`, then submit on ETHGlobal: select **Hedera (Smartest DeFi Agent)** + **ENS** (+ Uniswap only if built) | ⬜ | 00:00 | 1 hour buffer before deadline |
 
 ---
@@ -72,7 +72,7 @@ How to use this file:
 - TODO scripts have full specs in their headers: `deploy-hedera.cjs`, `setup-agents.mjs`, `create-hcs-topic.mjs`, `setup-ens.mjs`, `dashboard/app.js`
 
 ## 🚧 Blockers
-- B: after registering the Sepolia ENS name, update `ENS_PARENT_NAME` / `RESEARCHER_ENS` in `.env` and the `TRADER_*_ENS` lines in `.env.agents` (they still say `swarmfund-yourteam.eth`).
+- Contract tests on Windows: Hardhat native binding missing (npm optional-deps bug) — agent tests unaffected.
 - _(write here: what's blocked, who can unblock it)_
 
 ## 📝 Decisions log

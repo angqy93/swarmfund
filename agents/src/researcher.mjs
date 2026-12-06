@@ -34,7 +34,14 @@ async function publishAll() {
 
   for (const tk of dep.tokens) {
     log(AGENT, `analysing ${tk.symbol} (${tk.token})…`);
-    const analysis = await analyzeToken({ provider: wallet.provider, token: tk.token, pool: tk.pool, sinceTimestamp: dep.deployedAt });
+    let analysis;
+    try {
+      analysis = await analyzeToken({ provider: wallet.provider, token: tk.token, pool: tk.pool, sinceTimestamp: dep.deployedAt });
+    } catch (e) {
+      // One unscorable token must not block the others; no report means no trader can act on it.
+      log(AGENT, `skipping ${tk.symbol}: ${e.message}`);
+      continue;
+    }
     const summary = await summarize(analysis.metrics, analysis.findings, analysis.riskLevel);
     const report = {
       version: 1,

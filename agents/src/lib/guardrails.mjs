@@ -5,7 +5,7 @@ const RISK_ORDER = { LOW: 0, MEDIUM: 1, HIGH: 2 };
 
 export const DEFAULT_POLICY = {
   maxRisk: "LOW",              // highest acceptable risk level
-  tradeSizeHbar: 2,            // size of the proposed swap
+  tradeSizeHbar: 0.5,          // size of the proposed swap — keeps price impact < 3% in the ~20 HBAR demo pools
   budgetHbar: 25,              // total the agent may spend (reports + trades)
   minLiquidityHbar: 5,         // pool must hold at least this much
   maxPriceImpactBps: 300,      // 3%
