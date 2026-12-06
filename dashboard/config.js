@@ -68,6 +68,7 @@ window.SWARMFUND_CONFIG = {
       "pool": "0xC4Dd5dd88697dC0CD8Fd449cbA969383C2e981F6"
     }
   ],
+  "researcherUrl": "https://swarmfund.onrender.com",
   "ensNames": [
     "researcher.swarmfund-yourteam.eth",
     "alpha.swarmfund-yourteam.eth",
