@@ -5,11 +5,25 @@
 import { ethers } from "ethers";
 import { loadAbi, tinybarToWeibar, hbarToTinybar } from "./config.mjs";
 
+/**
+ * Read-only calls through the public JSON-RPC relay occasionally fail with "missing revert data" even though the
+ * view cannot revert (relay hiccup). Retry those a few times; real errors still surface.
+ */
+export async function readRetry(fn, tries = 4, waitMs = 1500) {
+  for (let i = 1; ; i++) {
+    try { return await fn(); } catch (e) {
+      const transient = /missing revert data|ECONNRESET|ETIMEDOUT|timeout|502|503|504|429|fetch failed/i.test(`${e.shortMessage ?? ""} ${e.message ?? ""}`);
+      if (!transient || i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, waitMs * i));
+    }
+  }
+}
+
 export async function marketSnapshot({ provider, pool, tradeSizeHbar }) {
   const p = new ethers.Contract(pool, loadAbi("MiniAMM"), provider);
-  const [rn, rt] = await Promise.all([p.reserveNative(), p.reserveToken()]);
+  const [rn, rt] = await readRetry(() => Promise.all([p.reserveNative(), p.reserveToken()]));
   const amountIn = hbarToTinybar(tradeSizeHbar);
-  const expectedOut = rn > 0n && rt > 0n ? await p.quoteNativeForToken(amountIn) : 0n;
+  const expectedOut = rn > 0n && rt > 0n ? await readRetry(() => p.quoteNativeForToken(amountIn)) : 0n;
   // price impact vs. spot price (bps)
   const spotOut = rn > 0n ? (amountIn * rt) / rn : 0n;
   const priceImpactBps = spotOut > 0n ? Number(((spotOut - expectedOut) * 10_000n) / spotOut) : 10_000;

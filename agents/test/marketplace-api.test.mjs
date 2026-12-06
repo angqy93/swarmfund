@@ -120,3 +120,11 @@ test("ENS names for sellers: label rules", async () => {
   for (const bad of ["ab", "Bob", "-bob", "bob-", "a".repeat(21), "researcher", "alpha", "visitor3", "bob.eth"]) assert.ok(labelProblem(bad), bad);
   assert.equal(claimMessage("bob", "0xABC", 5), "SwarmFund name bob for 0xabc at 5");
 });
+
+test("readRetry retries relay hiccups, not real errors", async () => {
+  const { readRetry } = await import("../src/lib/venue.mjs");
+  let n = 0;
+  assert.equal(await readRetry(async () => { if (++n < 3) throw new Error("missing revert data (action=\"call\")"); return 42; }, 4, 1), 42);
+  assert.equal(n, 3);
+  await assert.rejects(readRetry(async () => { throw new Error("execution reverted: AlreadyPurchased"); }, 4, 1), /AlreadyPurchased/);
+});

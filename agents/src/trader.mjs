@@ -14,7 +14,7 @@ import { discoverResearcher } from "./lib/ens.mjs";
 import { reportHash } from "./lib/research.mjs";
 import { decide, decideResearch, assertAiConfigured } from "./lib/ai.mjs";
 import { evaluate, evaluateResearch, DEFAULT_POLICY } from "./lib/guardrails.mjs";
-import { marketSnapshot, executeSwap } from "./lib/venue.mjs";
+import { marketSnapshot, executeSwap, readRetry } from "./lib/venue.mjs";
 import { submitAudit } from "./lib/hcs.mjs";
 
 // Outcome messages are written AFTER the action already happened, so a logging failure must
@@ -50,7 +50,7 @@ const myEns = process.env[`TRADER_${U}_ENS`] || null;
 
 async function main() {
   assertAiConfigured(); // before any purchase
-  const net = await wallet.provider.getNetwork();
+  const net = await readRetry(() => wallet.provider.getNetwork());
   if (net.chainId !== HEDERA_CHAIN_ID) throw new Error(`refusing to run on chain ${net.chainId}: testnet only`);
   log(AGENT, `wallet ${wallet.address} · policy ${JSON.stringify(policy)}`);
 
@@ -93,8 +93,8 @@ async function main() {
 
   // 3. Smart buyer: is the report worth its price for my plan? AI proposes, research guardrails decide,
   //    HCS records it BEFORE any payment. SKIP = pay nothing and wait for the price to fall.
-  if (!(await market.hasPurchased(id, wallet.address))) {
-    const [price] = await market.quote(id);
+  if (!(await readRetry(() => market.hasPurchased(id, wallet.address)))) {
+    const [price] = await readRetry(() => market.quote(id));
     const priceHbar = tinybarToHbar(price);
     const rp = await decideResearch({ symbol: SYMBOL, priceHbar, buyerNumber: listing.nextPurchaseNumber, policy, spentHbar: journal.spentHbar });
     const rv = evaluateResearch({ proposal: rp, priceHbar, policy, spentHbar: journal.spentHbar });
@@ -119,7 +119,7 @@ async function main() {
   const r = await fetchRetry(`${researcher.url}/reports/${id}`, { headers: { "x-buyer": wallet.address, "x-timestamp": String(ts), "x-signature": sig } });
   if (!r.ok) throw new Error(`report delivery failed: ${r.status} ${await r.text()}`);
   const delivered = await r.json();
-  const onChain = await market.getReport(id);
+  const onChain = await readRetry(() => market.getReport(id));
   const computed = reportHash(delivered.report);
   // The signature must come from the wallet that published the report on-chain (its seller).
   const verification = {
