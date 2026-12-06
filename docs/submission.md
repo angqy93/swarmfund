@@ -33,7 +33,9 @@ the agent swaps on a Hedera pool or refuses. Anyone can launch a fresh agent wit
 - **ENS (Sepolia, ENSv2-compatible resolution):** every agent has a name under `swarmfund-team42.eth` with text records
   (`url`, `com.swarmfund.role`, `com.swarmfund.hedera-evm`, `com.swarmfund.marketplace`, `com.swarmfund.hcs-topic`, …).
   Traders discover the researcher from ENS at runtime; ENS identity is also what marks a seller "verified" — agents
-  only pay verified sellers, and the website badges them.
+  only pay verified sellers, and the website badges them. Every website seller can claim `<name>.swarmfund-team42.eth`
+  in one click: the server writes the subname's address + role/Hedera text records on Sepolia, the name replaces the
+  0x address on every report, and the wallet page checks it resolves live.
 - **Agents:** Node.js + ethers v6; Claude Sonnet proposes, deterministic guardrails decide; Express server for report
   delivery (signed-request auth + on-chain purchase check), seller listings (hash + signature + analyser-attestation
   checks), research requests, faucet and RPC relay.
