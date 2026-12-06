@@ -559,37 +559,118 @@ td.num .muted.small { font-family: var(--font); }
 @media (max-width: 600px) { .tabs .tab { padding: 7px 10px; white-space: nowrap; } .tabs { overflow-x: auto; } }
 .warn { display: block; color: var(--gold); background: var(--gold-soft); border: 1px solid rgba(245, 181, 68, .35); border-radius: 8px; padding: 8px 10px; }
 
-/* ================================================================ ux-refine: token cards + product-page popup */
-.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.tcard { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); cursor: pointer;
-  transition: border-color .15s var(--ease), transform .15s var(--ease), background .15s; }
-.tcard:hover, .tcard:focus-visible { border-color: var(--gold); transform: translateY(-2px); background: var(--surface-2); }
-.tcard header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.tcard .tok-sym { font: 700 18px var(--mono); }
-.tprice { display: flex; align-items: baseline; gap: 8px; }
-.tprice b { font: 700 30px/1 var(--mono); color: var(--gold); }
-.tprice span { font-size: 13px; color: var(--muted); }
-.tprice.none span { font-size: 15px; }
-.tbar { height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
-.tbar span { display: block; height: 100%; background: linear-gradient(90deg, var(--ember), var(--gold)); border-radius: 99px; }
-.tcard footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
-.tcard .locked { font-size: 15px; }
+/* ================================================================ refined theme ("assay room")
+   The subject is a sealed safety assay sold by the ounce. One bold element: the honey serif price numerals.
+   Everything else stays quiet: hairlines, plain sans text, honey fill only on the one primary action per view.
+   Palette: espresso #14110d · comb #1b1712 · wax #2b241b · parchment #ede3cf · smoke #9a8d76
+            honey #e0ac45 (prices, primary action) · ember #c9743a (charts) · teal #66c2b4 (good for you) */
+:root {
+  --bg: #14110d; --surface: #1b1712; --surface-2: #221d16; --border: #2b241b; --border-strong: #3a3125;
+  --fg: #ede3cf; --muted: #9a8d76;
+  --gold: #e0ac45; --honey-hi: #efc56c; --gold-soft: rgba(224, 172, 69, .1);
+  --ember: #c9743a; --green: #66c2b4; --green-soft: rgba(102, 194, 180, .1); --red: #e07a6c; --red-soft: rgba(224, 122, 108, .1);
+  --radius: 8px;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Fraunces", Georgia, serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+body { font-size: 15px; background-image: radial-gradient(900px 420px at 80% -10%, rgba(224, 172, 69, .05), transparent 65%); }
+.brand h1 { font: 500 22px/1.1 var(--display); letter-spacing: 0; }
+.tagline { font-size: 12.5px; }
+.hero-title, .market-hero .hero-title { font: 400 clamp(30px, 3.4vw, 46px)/1.08 var(--display); letter-spacing: -.015em; max-width: 22ch; }
+.num-serif, .big-price { font-variant-numeric: lining-nums tabular-nums; font-feature-settings: "lnum" 1, "tnum" 1; }
+.hero-sub { max-width: 58ch; font-size: 16px; }
+.card { border-radius: 10px; background: var(--surface); border-color: var(--border); }
+.card-head h2, .pipe-head h2 { font: 500 21px/1.2 var(--display); }
+h3 { font-weight: 600; }
 
+/* tabs + header: quieter */
+.tabs { background: none; border: 0; gap: 2px; padding: 0; }
+.tab { font-weight: 500; color: var(--muted); border-radius: 6px; padding: 8px 12px; }
+.tab[aria-current="page"] { background: none; color: var(--fg); box-shadow: inset 0 -2px 0 var(--gold); border-radius: 0; }
+.wallet-chip { background: none; color: var(--gold); border: 1px solid rgba(224, 172, 69, .5); font-weight: 500; border-radius: 6px; }
+.wallet-chip.has { background: none; border-color: var(--border-strong); }
+
+/* buttons */
+.btn { border-radius: 6px; font-weight: 500; background: transparent; border-color: var(--border-strong); }
+.btn-gold { background: var(--gold); color: #1a1408; border-color: var(--gold); box-shadow: none; font-weight: 600; }
+.btn-gold:hover:not(:disabled) { filter: none; background: var(--honey-hi); }
+.btn-ghost { padding: 7px 16px; font-size: 14px; }
+.btn-ghost:hover { color: var(--gold); border-color: var(--gold); }
+.search { gap: 0; }
+.search input { border-radius: 6px 0 0 6px; border-right: 0; background: var(--surface); font-family: var(--font); }
+.search button, .market-hero .search button { border-radius: 0 6px 6px 0; font: 600 15px var(--font); color: #1a1408; }
+button.link { color: var(--fg); text-decoration-color: var(--border-strong); }
+button.link:hover { color: var(--gold); text-decoration-color: var(--gold); }
+
+/* the ledger */
+.ledger { list-style: none; margin: 0; padding: 0; }
+.lot { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(240px, 1.4fr) 170px 80px 120px 80px; align-items: center; gap: 18px;
+  padding: 18px 6px; border-top: 1px solid var(--border); cursor: pointer; }
+.lot:first-child { border-top: 0; }
+.lot:hover, .lot:focus-visible { background: linear-gradient(90deg, transparent, var(--gold-soft) 30%, transparent); }
+.lot-name { display: grid; gap: 2px; }
+.sym { font: 500 21px/1 var(--display); letter-spacing: .01em; }
+.nm { font-size: 13px; color: var(--muted); }
+.lot-seller { font-size: 14px; }
+.lot-curve { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.decay { width: 96px; height: 22px; overflow: visible; }
+.decay path { fill: none; stroke: var(--ember); stroke-width: 1.4; opacity: .85; }
+.decay circle { fill: var(--gold); }
+.state { font-size: 13px; color: var(--muted); }
+.lot-price { text-align: right; white-space: nowrap; }
+.num-serif { font: 400 28px/1 var(--display); color: var(--gold); font-variant-numeric: lining-nums tabular-nums; }
+.cur { font-size: 12px; color: var(--muted); margin-left: 6px; letter-spacing: .04em; }
+.lot-act { text-align: right; }
+.v-ok, .v-new { font-size: 12px; margin-left: 6px; }
+.v-ok { color: var(--green); }
+.v-ok::before { content: "✓ "; }
+.v-new { color: var(--muted); font-style: italic; }
+.risk { border-radius: 4px; font: 500 12px var(--font); letter-spacing: .02em; }
+
+/* guide + activity: quieter */
+.guide { border-color: var(--border); background: transparent; }
+.guide .n { background: transparent; border: 1px solid var(--border-strong); color: var(--muted); font: 500 12px var(--font); }
+.guide li.done .n { border-color: rgba(102, 194, 180, .5); background: transparent; }
+.activity { background: transparent; border: 0; border-left: 2px solid var(--border-strong); border-radius: 0; padding: 4px 0 4px 16px; }
+.act-live { font: 500 12px var(--font); }
+
+/* token view */
+.meta .mono { font-size: 12.5px; color: var(--muted); }
+.buybox { grid-template-columns: minmax(0, 1.2fr) minmax(240px, .9fr); gap: 0; padding: 0; border-color: var(--border); background: var(--bg); overflow: hidden; }
+.inside { padding: 18px 20px; }
+.inside h3 { font: 500 17px var(--display); margin-bottom: 10px; }
+.inside ul { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 0; }
+.inside li { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--border); background: none; border-radius: 0; font-size: 14px; }
+.redact { display: block; height: 9px; width: 70%; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--border-strong) 0 18px, transparent 18px 22px); }
+.inside li:nth-child(2) .redact { width: 52%; } .inside li:nth-child(3) .redact { width: 61%; } .inside li:nth-child(4) .redact { width: 84%; }
+.pricebox { border: 0; border-left: 1px solid var(--border); border-radius: 0; background: var(--surface); padding: 20px; gap: 8px; }
+.big-price .num-serif { font-size: 52px; }
+.btn-lg { width: 100%; padding: 12px 16px; font-size: 15px; }
+.choose { background: var(--surface); border: 1px solid var(--border-strong); }
+.choose h3 { font: 500 18px var(--display); }
+.opt { background: var(--bg); border-radius: 6px; }
+.warn { border-radius: 6px; }
+.rep { border-radius: 8px; }
+.rep-mine { border-color: rgba(102, 194, 180, .3); }
+.fold { border-radius: 8px; }
+.detail { border-radius: 12px; }
+.detail-head h2 { font: 500 24px var(--display); }
+.explain { border-radius: 6px; }
+.kpi .kpi-v, .big b { font-family: var(--display); font-weight: 400; }
+.footer .chip { border: 0; padding: 4px 6px; }
+@media (max-width: 1000px) {
+  .lot { grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px 14px; }
+  .lot-seller, .lot-curve, .lot-status { display: none; }
+}
+@media (max-width: 700px) { .buybox { grid-template-columns: 1fr; } .pricebox { border-left: 0; border-top: 1px solid var(--border); } }
+.buybox { display: grid; border: 1px solid var(--border); border-radius: 10px; }
+.empty-box { grid-template-columns: 1fr; padding: 18px 20px; gap: 8px; }
 .meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.buybox { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(220px, .9fr); gap: 18px; padding: 16px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--bg); }
-.inside h3 { font-size: 16px; margin-bottom: 8px; }
-.inside ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
-.inside li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--surface); }
-.inside li b { font-size: 14px; }
-.blur { filter: blur(5px); user-select: none; color: var(--muted); font-size: 13px; }
-.pricebox { display: grid; gap: 6px; align-content: start; padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid rgba(245, 181, 68, .3); }
-.big-price { font: 700 40px/1 var(--mono); color: var(--gold); }
-.big-price span { font-size: 15px; color: var(--muted); }
-.btn-lg { padding: 13px 18px; font-size: 16px; justify-content: center; margin-top: 6px; }
-.empty-box { grid-template-columns: 1fr; }
-.rep-mine { border-color: rgba(45, 212, 191, .35); }
-.fold { border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
-.fold summary { font-weight: 600; color: var(--fg); }
+.pricebox { display: grid; align-content: start; }
+.big-price { line-height: 1; }
+.fold { border: 1px solid var(--border); padding: 10px 14px; }
+.fold summary { cursor: pointer; font-weight: 500; color: var(--fg); }
 .fold[open] summary { margin-bottom: 8px; }
-.foot { border-top: 1px solid var(--border); padding-top: 12px; }
-@media (max-width: 700px) { .buybox { grid-template-columns: 1fr; } }
+.foot { border-top: 1px solid var(--border); padding-top: 14px; }
+.tag { border-radius: 4px; font-family: var(--font); }

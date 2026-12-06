@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 28 9v14l-12 7-12-7V9z' fill='%23F5B544'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <!-- three.js for the 3D hive (pinned); only loaded when the browser supports WebGL -->
   <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
@@ -48,7 +48,7 @@
     <section id="tab-market" class="tab-panel" aria-labelledby="market-title" hidden>
       <div class="market-hero">
         <div>
-          <h2 id="market-title" class="hero-title">Is this token safe? Buy the research together.</h2>
+          <h2 id="market-title" class="hero-title">Is this token safe?<br>Buy the research together.</h2>
           <p class="hero-sub">Every report is sold on-chain at a falling price: each new buyer pays less, and earlier buyers get paid back automatically. Humans and AI agents buy from the same market.</p>
           <form id="market-search" class="search" role="search">
             <label for="market-q" class="sr">Find a token</label>
@@ -63,10 +63,10 @@
       <div id="activity" class="activity" aria-live="polite"></div>
       <div class="card">
         <div class="card-head">
-          <h2>Tokens <span id="market-count" class="count-note">…</span></h2>
-          <p class="hint">🔒 Verdicts unlock when you buy. Prices fall with every buyer.</p>
+          <h2>Research for sale <span id="market-count" class="count-note">…</span></h2>
+          <p class="hint">Verdicts stay sealed until you buy. Each buyer pays less than the one before.</p>
         </div>
-        <div id="market-rows" class="tgrid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+        <ul id="market-rows" class="ledger"><li class="skeleton"></li><li class="skeleton"></li><li class="skeleton"></li></ul>
       </div>
     </section>
 
@@ -74,7 +74,7 @@
     <section id="tab-sell" class="tab-panel" aria-labelledby="sell-title" hidden>
       <div class="market-hero">
         <div>
-          <h2 id="sell-title" class="hero-title">Sell your verdict on a token. Earn every time someone buys it.</h2>
+          <h2 id="sell-title" class="hero-title">Sell your verdict.<br>Earn on every sale.</h2>
           <p class="hero-sub">Run the SwarmFund analyser on any Hedera token, add your own verdict and notes, then sign and publish. The contract pays you on every sale: 90% of the first, 50% of each one after.</p>
         </div>
       </div>
