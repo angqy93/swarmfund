@@ -1,0 +1,21 @@
+{
+  "network": "hedera-testnet",
+  "chainId": 296,
+  "deployer": "0x7E6a7Ce3b40Cb3207E3615D9A176085F5932e671",
+  "deployedAt": "1796522682.000000000",
+  "deployBlock": 43986249,
+  "marketplace": "0x6fB09aC2DfE3613b4c103D65937E2f33cda167DF",
+  "hcsTopic": "0.0.11755238",
+  "tokens": [
+    {
+      "symbol": "EXM",
+      "token": "0x070686fdb12d00F98E87c531cc6EF57ef8479631",
+      "pool": "0x97d5bb36476c79FB9e5B61a2D6DAeD440332B4BF"
+    },
+    {
+      "symbol": "SAFE",
+      "token": "0x166e2AC0FDDf464Ad379B2F520a4b84638f3d1aC",
+      "pool": "0xEC5aD6121fE32619c49966F6B0138FbBF0E14Fe4"
+    }
+  ]
+}

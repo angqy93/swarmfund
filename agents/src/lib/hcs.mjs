@@ -7,10 +7,18 @@ let _client;
 export function hederaClient() {
   if (_client) return _client;
   const id = env("HEDERA_OPERATOR_ID");
-  const raw = env("HEDERA_OPERATOR_KEY").replace(/^0x/, "");
-  const key = process.env.HEDERA_OPERATOR_KEY_TYPE === "ED25519"
-    ? PrivateKey.fromStringED25519(raw)
-    : PrivateKey.fromStringECDSA(raw);
+  // Use whichever env var actually holds a private key (raw hex or DER from portal.hedera.com).
+  // An EVM *address* (40 hex chars) is not a key and is skipped.
+  const candidates = [process.env.HEDERA_OPERATOR_KEY, process.env.HEDERA_OPERATOR_EVM_KEY]
+    .map((k) => (k || "").trim().replace(/^0x/, ""))
+    .filter((k) => /^[0-9a-fA-F]+$/.test(k) && k.length >= 64);
+  if (!candidates.length) throw new Error("No valid Hedera private key: set HEDERA_OPERATOR_KEY (64 hex chars or DER)");
+  const raw = candidates[0];
+  const key = raw.length > 64
+    ? PrivateKey.fromStringDer(raw)
+    : process.env.HEDERA_OPERATOR_KEY_TYPE === "ED25519"
+      ? PrivateKey.fromStringED25519(raw)
+      : PrivateKey.fromStringECDSA(raw);
   _client = Client.forTestnet().setOperator(id, key);
   return _client;
 }

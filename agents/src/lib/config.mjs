@@ -27,11 +27,11 @@ export function env(name, fallback) {
 }
 
 export function hederaProvider() {
-  return new ethers.JsonRpcProvider(HEDERA_RPC_URL, Number(HEDERA_CHAIN_ID), { staticNetwork: true });
+  return new ethers.JsonRpcProvider(HEDERA_RPC_URL, Number(HEDERA_CHAIN_ID), { staticNetwork: true, cacheTimeout: -1 });
 }
 
 export function sepoliaProvider() {
-  return new ethers.JsonRpcProvider(SEPOLIA_RPC_URL, 11155111, { staticNetwork: true });
+  return new ethers.JsonRpcProvider(SEPOLIA_RPC_URL, 11155111, { staticNetwork: true, cacheTimeout: -1 });
 }
 
 export function normalizeKey(k) {

@@ -32,9 +32,9 @@ How to use this file:
 |---|---|---|---|---|
 | A0 | Get Hedera testnet account (portal.hedera.com, **ECDSA** key) + put ID/key in `.env` | ⬜ | 10:00 | Share the HBAR with B/C wallets as needed |
 | A1 | From repo root: `npm install`, `npm run compile`, `npm test` (8 contract + 13 agent tests pass) | ⬜ | 10:15 | Compiler download fails? `USE_SOLCJS=1` (PowerShell: `$env:USE_SOLCJS=1`) |
-| A2 | Write `contracts/scripts/deploy-hedera.cjs` (spec in file header): deploy marketplace, EXM (mint kept, holder-concentrated, **unlocked** pool), SAFE (mint renounced, distributed holders, **locked** pool), add ~20 HBAR liquidity per pool, write `shared/deployments/hedera-testnet.json` + `dashboard/config.js` | ⬜ | 11:30 | Value in txs is **weibar** (HBAR × 1e18); contract sees **tinybar** (× 1e8). See `contracts/README.md` |
-| A3 | Write `contracts/scripts/setup-agents.mjs`: generate researcher + alpha/beta/gamma wallets, fund each (~40 HBAR) from operator → `.env.agents` | ⬜ | 12:00 | Sending HBAR to a new EVM address auto-creates the account |
-| A4 | Write `contracts/scripts/create-hcs-topic.mjs` using `agents/src/lib/hcs.mjs` → topic ID into `shared/deployments` | ⬜ | 12:15 | |
+| A2 | ✅ script written & tested locally → **run `npm run deploy`**. It: deploy marketplace, EXM (mint kept, holder-concentrated, **unlocked** pool), SAFE (mint renounced, distributed holders, **locked** pool), add ~20 HBAR liquidity per pool, write `shared/deployments/hedera-testnet.json` + `dashboard/config.js` | ⬜ | 11:30 | Value in txs is **weibar** (HBAR × 1e18); contract sees **tinybar** (× 1e8). See `contracts/README.md` |
+| A3 | ✅ script written & tested locally → **run `npm run setup:agents`**. It will: generate researcher + alpha/beta/gamma wallets, fund each (~40 HBAR) from operator → `.env.agents` | ⬜ | 12:00 | Sending HBAR to a new EVM address auto-creates the account |
+| A4 | ✅ script written → **run `npm run setup:hcs`**: creates the HCS topic → `shared/deployments` | ⬜ | 12:15 | |
 | A5 | Verify everything on HashScan; paste contract links into README | ⬜ | 12:30 | |
 | A6 | Help B run the full flow on testnet; fix gas/units issues | ⬜ | 13:00–17:00 | |
 | A7 | (Optional) SaucerSwap swap if a testnet pool has real liquidity | ⬜ | only if ahead | Don't start after 18:00 |

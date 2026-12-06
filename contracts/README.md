@@ -10,11 +10,11 @@ Solidity contracts, tests, and every script that touches Hedera directly.
 | `src/demo/MiniAMM.sol` | ✅ done | Constant-product pool on Hedera testnet; optional liquidity lock |
 | `test/marketplace.test.cjs` | ✅ 8 passing | Economics, caps, rejections, withdrawals, AMM slippage |
 | `scripts/export-abi.cjs` | ✅ done | Copies ABIs to `shared/abi/` (runs on `npm run compile`) |
-| `scripts/deploy-hedera.cjs` | ⬜ **A2** | Deploy everything, write `shared/deployments/hedera-testnet.json` |
-| `scripts/setup-agents.mjs` | ⬜ **A3** | Create + fund agent wallets → `.env.agents` |
-| `scripts/create-hcs-topic.mjs` | ⬜ **A4** | Create HCS audit topic |
+| `scripts/deploy-hedera.cjs` | 🟡 **A2** ready to run | Deploy everything, write `shared/deployments/hedera-testnet.json` |
+| `scripts/setup-agents.mjs` | 🟡 **A3** ready to run | Create + fund agent wallets → `.env.agents` |
+| `scripts/create-hcs-topic.mjs` | 🟡 **A4** ready to run | Create HCS audit topic |
 
-Each TODO script has a detailed spec in its header — read it before starting.
+All three Hedera scripts are written and tested on a local chain; they just need to be run against testnet.
 
 ## Commands (from repo root)
 ```bash

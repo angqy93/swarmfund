@@ -21,8 +21,10 @@ subtask(TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD, async (args, hre, runSuper) => {
   return runSuper();
 });
 
-const hederaKey = process.env.HEDERA_OPERATOR_EVM_KEY;
-const sepoliaKey = process.env.SEPOLIA_PRIVATE_KEY;
+const { normalizeEvmKey } = require("./scripts/lib/output.cjs");
+// Accepts a raw hex key or the DER-encoded key from portal.hedera.com
+const hederaKey = normalizeEvmKey(process.env.HEDERA_OPERATOR_EVM_KEY) || normalizeEvmKey(process.env.HEDERA_OPERATOR_KEY);
+const sepoliaKey = normalizeEvmKey(process.env.SEPOLIA_PRIVATE_KEY);
 
 module.exports = {
   paths: { sources: "./src", tests: "./test", artifacts: "./artifacts", cache: "./cache" },
