@@ -130,7 +130,7 @@ async function needWallet() {
 async function faucet() {
   try {
     const r = await api("/faucet", { method: "POST", body: { address: me() } });
-    toast(`Received <b>${r.amountHbar} test HBAR</b> · <a href="${txUrl(r.tx)}" target="_blank" rel="noopener">tx</a>`, "ok");
+    toast(`Received <b>${r.amountHbar} test HBAR</b>, <a href="${txUrl(r.tx)}" target="_blank" rel="noopener">tx</a>`, "ok");
   } catch (e) {
     toast(`Faucet: ${esc(errText(e))}. You can also get free test HBAR at <a href="https://portal.hedera.com" target="_blank" rel="noopener">portal.hedera.com</a>.`, "bad");
   }
@@ -211,17 +211,17 @@ function rows() {
 
 function renderMarket() {
   const list = rows();
-  $("market-count").textContent = `${list.length} tokens · ${S.reports.length} reports`;
+  $("market-count").textContent = `${list.length} tokens, ${S.reports.length} reports`;
   $("token-list").innerHTML = list.map((r) => `<option value="${esc(r.symbol)}">${esc(r.name)}</option>`).join("");
   if (!S.loaded) return;
   $("market-rows").innerHTML = list.map((row) => {
     const mine = row.mine[0];
     const verdict = mine && cache[mine.reportId] ? riskBadge(cache[mine.reportId].report.riskLevel) : mine ? `<span class="muted small">owned</span>` : row.best ? lock : "—";
     const research = row.best
-      ? `${row.liveCount} live report${row.liveCount > 1 ? "s" : ""}${row.sellers > 1 ? ` · ${row.sellers} sellers` : ""}<br><span class="muted small">latest by ${who(row.latest.researcher)}</span>`
-      : row.reports.length ? `<span class="muted">expired · ${row.reports.length} old</span>` : `<span class="muted">no report yet</span>`;
+      ? `${row.liveCount} live report${row.liveCount > 1 ? "s" : ""}${row.sellers > 1 ? `, ${row.sellers} sellers` : ""}<br><span class="muted small">latest by ${who(row.latest.researcher)}</span>`
+      : row.reports.length ? `<span class="muted">expired, ${row.reports.length} old</span>` : `<span class="muted">no report yet</span>`;
     const action = mine ? `<button class="btn btn-sm" data-open="${esc(row.token ?? row.symbol)}">Open</button>`
-      : row.best ? `<button class="btn btn-sm btn-gold" data-buy="${esc(row.best.reportId)}">Buy · ${hbar(row.best.currentPrice)} HBAR</button>`
+      : row.best ? `<button class="btn btn-sm btn-gold" data-buy="${esc(row.best.reportId)}">Buy, ${hbar(row.best.currentPrice)} HBAR</button>`
       : `<button class="btn btn-sm" data-request="${esc(row.token ?? row.symbol)}">Request report</button>`;
     return `<tr class="mrow" data-open="${esc(row.token ?? row.symbol)}" tabindex="0">
       <td><b>${esc(row.symbol)}</b> <span class="muted">${esc(row.name)}</span><br>
@@ -266,9 +266,9 @@ function renderDetail() {
         <div><b>Report #${esc(r.reportId)}</b> by ${who(r.researcher)} <span class="muted small">· ${esc(ago(r.at))}</span></div>
         <div>${c ? riskBadge(c.report.riskLevel) : mine ? "" : lock}</div>
       </header>
-      <p class="muted small">${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"} · seller earned ${hbar(r.researcherRevenue)} HBAR
-        ${r.expired ? " · <b>expired</b>" : ` · ${scheduleText(r)}`}
-        ${myBuy ? ` · you paid ${hbar(myBuy.paid)}, got back <b class="green">${hbar(myBuy.rebates)}</b>` : ""}</p>
+      <p class="muted small">${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"}, seller earned ${hbar(r.researcherRevenue)} HBAR
+        ${r.expired ? ", <b>expired</b>" : `, ${scheduleText(r)}`}
+        ${myBuy ? `, you paid ${hbar(myBuy.paid)}, got back <b class="green">${hbar(myBuy.rebates)}</b>` : ""}</p>
       <div class="rep-actions">
         ${mine ? `<button class="btn btn-sm" data-unlock="${esc(r.reportId)}">${c ? "Show report" : "Download & verify"}</button>`
           : r.expired ? "" : `<button class="btn btn-sm btn-gold" data-buy="${esc(r.reportId)}">Buy for ${hbar(r.currentPrice)} HBAR</button>`}
@@ -279,7 +279,7 @@ function renderDetail() {
   }).join("");
   const tokenLine = row.token ? `<a class="mono small" href="https://hashscan.io/testnet/${row.tradable ? "contract" : "token"}/${esc(row.token)}" target="_blank" rel="noopener">${esc(row.token)}</a>` : "";
   $("detail-body").innerHTML = `
-    <p class="small">${tokenLine} · <span class="tag ${row.tradable ? "tag-ok" : ""}">${row.tradable ? "has a SwarmFund pool: agents can trade it" : "research only"}</span></p>
+    <p class="small">${tokenLine}, <span class="tag ${row.tradable ? "tag-ok" : ""}">${row.tradable ? "has a SwarmFund pool: agents can trade it" : "research only"}</span></p>
     <div class="explain small">Buy early, pay least: each report gets cheaper with every buyer, and <b>40% of later sales is paid back to earlier buyers</b> (up to what they paid). The verdict is locked until you buy.</div>
     ${items || `<p class="muted">No research yet.</p>`}
     <div class="rep-actions">
@@ -312,7 +312,7 @@ function reportView({ report: rp, verified }) {
   const overruled = m.analyser && m.analyser.riskLevel !== rp.riskLevel
     ? `<p class="small muted">The automatic analyser said ${riskBadge(m.analyser.riskLevel)}; the seller's verdict is ${riskBadge(rp.riskLevel)}.</p>` : "";
   return `<div class="report-view">
-    <p class="verdict">Verdict ${riskBadge(rp.riskLevel)} <span class="muted small">score ${esc(rp.riskScore ?? "—")}/100 · ${esc(ago(rp.generatedAt))}</span></p>
+    <p class="verdict">Verdict ${riskBadge(rp.riskLevel)} <span class="muted small">score ${esc(rp.riskScore ?? "—")}/100, ${esc(ago(rp.generatedAt))}</span></p>
     <p class="checks small"><span class="${verified.hash ? "green" : "red"}">${verified.hash ? "✓" : "✗"} matches the fingerprint on Hedera</span>
       <span class="${verified.signature ? "green" : "red"}">${verified.signature ? "✓" : "✗"} signed by the seller</span></p>
     ${rp.analystNote ? `<blockquote class="note">“${esc(rp.analystNote)}”<cite>— seller's note</cite></blockquote>` : ""}
@@ -430,7 +430,7 @@ $("sell-form").addEventListener("submit", async (ev) => {
     $("sell-msg").textContent = "";
     $("sell-draft").hidden = false;
     $("sell-draft").innerHTML = `<div class="draft">
-      <p><b>${esc(d.symbol)}</b> <span class="muted">${esc(d.name ?? "")}</span> · analyser says ${riskBadge(d.riskLevel)} <span class="muted small">score ${esc(d.riskScore)}/100</span></p>
+      <p><b>${esc(d.symbol)}</b> <span class="muted">${esc(d.name ?? "")}</span>, analyser says ${riskBadge(d.riskLevel)} <span class="muted small">score ${esc(d.riskScore)}/100</span></p>
       <ul class="findings">${d.findings.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
       <p class="muted small">This draft is only visible to you. Agree or overrule it below — your verdict is what buyers pay for.</p></div>`;
     document.querySelector(`input[name="verdict"][value="${d.riskLevel}"]`).checked = true;
@@ -471,7 +471,7 @@ $("sell-go").addEventListener("click", async () => {
     const { tx, receipt, market } = await send("Publishing", (m) => m.publishReport(contentHash, p0, pMin, pStep, expiresAt, `${S.base}/reports`, { gasLimit: 400_000 }));
     const ev = receipt.logs.map((l) => { try { return market.interface.parseLog(l); } catch { return null; } }).find((e) => e?.name === "ReportPublished");
     const reportId = ev.args.reportId.toString();
-    step(1, "done", `Published as report <b>#${reportId}</b> · <a href="${txUrl(tx.hash)}" target="_blank" rel="noopener">tx</a>`);
+    step(1, "done", `Published as report <b>#${reportId}</b>, <a href="${txUrl(tx.hash)}" target="_blank" rel="noopener">tx</a>`);
 
     step(2, "doing");
     const body = { type: "REPORT_PUBLISHED", reportId, symbol: report.symbol, name: report.name, token: report.token, hash: contentHash, tx: tx.hash, agent: w.address, at: new Date().toISOString() };
@@ -498,7 +498,7 @@ function renderSellMine() {
   $("sell-mine").innerHTML = sold.length
     ? `<p class="small">Earned so far: <b class="gold">${hbar(sales)} HBAR</b></p>` + sold.slice().reverse().map((r) =>
       `<div class="mine"><div><b>${esc(r.symbol ?? "?")}</b> #${esc(r.reportId)} <span class="muted small">${r.expired ? "expired" : `next pays ${hbar(r.currentPrice)}`}</span></div>
-       <div class="small">${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"} · <b class="gold">${hbar(r.researcherRevenue)} HBAR</b></div></div>`).join("")
+       <div class="small">${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"}, <b class="gold">${hbar(r.researcherRevenue)} HBAR</b></div></div>`).join("")
     : `<p class="muted small">No reports yet. Analyse a token on the left and publish your verdict.</p>`;
 }
 
@@ -546,7 +546,7 @@ function renderWallet() {
     </div>
     <div class="card">
       <h3>Research I bought</h3>
-      ${a.bought.length ? `<p class="small">Paid <b>${hbar(a.paid)}</b> · got back <b class="green">${hbar(a.rebates)}</b> · net <b>${hbar(net)} HBAR</b></p>
+      ${a.bought.length ? `<p class="small">Paid <b>${hbar(a.paid)}</b>, got back <b class="green">${hbar(a.rebates)}</b>, net <b>${hbar(net)} HBAR</b></p>
       <table class="mini"><thead><tr><th>Report</th><th class="num">Paid</th><th class="num">Back</th><th></th></tr></thead><tbody>
       ${a.bought.slice().reverse().map((b) => `<tr><td><b>${esc(b.report.symbol ?? "?")}</b> #${esc(b.report.reportId)} <span class="muted small">buyer #${b.number}</span></td>
         <td class="num">${hbar(b.paid)}</td><td class="num green">${hbar(b.rebates)}</td>
@@ -554,8 +554,8 @@ function renderWallet() {
       : `<p class="muted small">Nothing yet. Find a token in the <a href="#market">Market</a> and buy its report — you get paid back as others buy after you.</p>`}
       <h3>Research I sell</h3>
       ${a.sold.length ? `<p class="small">Earned <b class="gold">${hbar(a.sales)} HBAR</b> from ${a.sold.reduce((s, r) => s + r.buyers.length, 0)} sales</p>
-      ${a.sold.slice().reverse().map((r) => `<div class="mine"><div><b>${esc(r.symbol ?? "?")}</b> #${esc(r.reportId)}</div><div class="small">${r.buyers.length} buyers · <b class="gold">${hbar(r.researcherRevenue)}</b></div></div>`).join("")}`
-      : `<p class="muted small">You haven't sold any research. <a href="#sell">Sell your first report →</a></p>`}
+      ${a.sold.slice().reverse().map((r) => `<div class="mine"><div><b>${esc(r.symbol ?? "?")}</b> #${esc(r.reportId)}</div><div class="small">${r.buyers.length} buyers, <b class="gold">${hbar(r.researcherRevenue)}</b></div></div>`).join("")}`
+      : `<p class="muted small">You haven't sold any research. <a href="#sell">Sell your first report</a></p>`}
     </div></div>`;
 }
 

@@ -72,7 +72,7 @@ const who = (addr) => {
   const name = addr && ensByAddress.get(addr.toLowerCase());
   if (!name) return `<span class="mono" title="${esc(addr)}">${esc(short(addr))}</span>`;
   const dot = name.indexOf(".");
-  return `<span class="ens-name" title="${esc(name)} · ${esc(addr)}">${esc(dot > 0 ? name.slice(0, dot) : name)}${dot > 0 ? `<span class="ens-parent">${esc(name.slice(dot))}</span>` : ""}</span>`;
+  return `<span class="ens-name" title="${esc(name)}, ${esc(addr)}">${esc(dot > 0 ? name.slice(0, dot) : name)}${dot > 0 ? `<span class="ens-parent">${esc(name.slice(dot))}</span>` : ""}</span>`;
 };
 
 /** Re-render a container only when its data changed, so animations and hover state don't reset every 10s. */
@@ -168,7 +168,7 @@ async function resolveProfile(name) {
 function renderEconomics(reports) {
   const e = economics(reports);
   for (const el of document.querySelectorAll("[data-kpi]")) countTo(el, hbarNum(e[el.dataset.kpi]));
-  $("kpi-purchases").textContent = `${e.purchases} purchase${e.purchases === 1 ? "" : "s"} · ${reports.length} report${reports.length === 1 ? "" : "s"}`;
+  $("kpi-purchases").textContent = `${e.purchases} purchase${e.purchases === 1 ? "" : "s"}, ${reports.length} report${reports.length === 1 ? "" : "s"}`;
   const f = e.firstBuyer;
   const line = !reports.length ? "Waiting for the researcher agent to publish…"
     : !f ? "Reports are live. Waiting for the first agent to buy…"
@@ -191,51 +191,89 @@ const hiveName = (addr) => {
   return n ? n.split(".")[0].slice(0, 10) : "guest";
 };
 
+// 3D hive (three.js), loaded on demand; the flat SVG stays as the backup when WebGL or the CDN is unavailable.
+let hive3d = null;
+let lastHiveReports = [];
+const hasWebGL = (() => { try { return Boolean(document.createElement("canvas").getContext("webgl2")); } catch { return false; } })();
+if (hasWebGL) {
+  import("./lib/hive3d.js")
+    .then((m) => { hive3d = m.createHive3D($("hive-3d"), { reduceMotion }); renderHive(lastHiveReports); })
+    .catch((e) => console.warn("3D hive unavailable, using the flat hive:", e.message));
+}
+
 function renderHive(reports) {
+  lastHiveReports = reports;
   const r = reports.reduce((best, x) => (!best || x.buyers.length >= best.buyers.length ? x : best), null);
-  render("hive", [r, [...ensByAddress]], () => {
-    if (!r || !r.buyers.length) return `<p class="hive-cap">The hive appears when the first agent buys research.</p>`;
-    const W = 520, cx = W / 2, cy = 152;
-    const at = ([ring, deg]) => [cx + ring * HIVE_D * Math.cos((deg * Math.PI) / 180), cy - ring * HIVE_D * Math.sin((deg * Math.PI) / 180)];
-    // Shapes first, then the moving drops, then the text, so drops pass *under* the numbers.
-    let shapes = `<path class="cell cell-res" d="${hexPath(cx, cy)}"/>`;
-    let texts = `<text class="t-res" x="${cx}" y="${cy - 4}">researcher</text>
-      <text class="t-res" x="${cx}" y="${cy + 14}">+${fmt(hbarNum(r.researcherRevenue))}</text>`;
-    const shown = Math.min(HIVE_SLOTS.length, r.buyers.length + (r.expired ? 0 : 2)); // buyers + the next two prices
-    HIVE_SLOTS.slice(0, shown).forEach((slot, i) => {
-      const [x, y] = at(slot), n = i + 1, b = r.buyers[i];
-      if (b) {
-        const name = hiveName(b.buyer);
-        shapes += `<path class="cell ${n === 1 ? "cell-first" : "cell-bought"}" d="${hexPath(x, y)}"><title>${esc(name)} (${esc(b.buyer)}): paid ${hbar(b.paid)}, got back ${hbar(b.rebates)}, net ${hbar(b.net)} HBAR</title></path>`;
-        texts += `<text class="t-name" x="${x}" y="${y - 6}">${esc(name)}</text>
-          <text class="t-val" x="${x}" y="${y + 14}">${fmt(hbarNum(b.net))}</text>`;
-      } else {
-        const next = n === r.buyers.length + 1;
-        shapes += `<path class="cell ${next ? "cell-next" : "cell-later"}" d="${hexPath(x, y)}"/>`;
-        texts += `<text class="t-sched" x="${x}" y="${y - 6}">${next ? "next" : "then"}</text>
-          <text class="t-sched" x="${x}" y="${y + 14}">${fmt(hbarNum(priceAt(r.p0, r.pMin, r.step, n)))}</text>`;
-      }
+  const has = Boolean(r && r.buyers.length);
+  const use3d = Boolean(hive3d && has);
+  $("hive-3d").hidden = !use3d;
+  $("hive-flat").hidden = use3d;
+  const key = [r, [...ensByAddress]];
+  if (!has) {
+    render("hive-flat", key, () => `<p class="hive-cap">The hive appears when the first agent buys research.</p>`);
+    render("hive-cap", key, () => "");
+    return;
+  }
+  const W = 520, cx = W / 2, cy = 152;
+  const at = ([ring, deg]) => [cx + ring * HIVE_D * Math.cos((deg * Math.PI) / 180), cy - ring * HIVE_D * Math.sin((deg * Math.PI) / 180)];
+  const shown = Math.min(HIVE_SLOTS.length, r.buyers.length + (r.expired ? 0 : 2)); // buyers + the next two prices
+  // One description of the hive, drawn flat (SVG) or in 3D.
+  const cells = [{ x: cx, y: cy, kind: "res", name: "researcher", value: `+${fmt(hbarNum(r.researcherRevenue))}`, amount: hbarNum(r.researcherRevenue) }];
+  HIVE_SLOTS.slice(0, shown).forEach((slot, i) => {
+    const [x, y] = at(slot), n = i + 1, b = r.buyers[i];
+    if (b) cells.push({ x, y, kind: n === 1 ? "first" : "bought", name: hiveName(b.buyer), value: fmt(hbarNum(b.net)), amount: hbarNum(b.net), b });
+    else {
+      const price = hbarNum(priceAt(r.p0, r.pMin, r.step, n));
+      cells.push({ x, y, kind: n === r.buyers.length + 1 ? "next" : "later", name: n === r.buyers.length + 1 ? "next" : "then", value: fmt(price), amount: 0 });
+    }
+  });
+  // Honey drops: newest buyer → each earlier buyer it rebated, and → the researcher (indexes into cells).
+  const last = Math.min(r.buyers.length, HIVE_SLOTS.length);
+  const dropPairs = r.buyers.slice(0, last - 1).map((b, i) => (b.rebates > 0n ? [last, i + 1] : null)).filter(Boolean);
+  dropPairs.push([last, 0]);
+
+  const back = r.buyers.reduce((s, b) => s + b.rebates, 0n);
+  render("hive-cap", [key, use3d], () => `<b>${esc(r.symbol ?? "Report")} report #${esc(r.reportId)}</b>: ${r.buyers.length} agent${r.buyers.length === 1 ? "" : "s"} share it, and ${hbar(back)} HBAR has gone back to earlier buyers. ${use3d ? "Column height is what each agent really paid." : "Each cell shows what that agent really paid."}`);
+  $("hive").setAttribute("aria-label", `${r.symbol ?? "Report"} report #${r.reportId}: ${r.buyers.length} buyers, ${hbar(back)} HBAR paid back to earlier buyers, researcher earned ${hbar(r.researcherRevenue)} HBAR`);
+
+  if (use3d) {
+    if (lastKey.hive3d === keyOf(key)) return;
+    lastKey.hive3d = keyOf(key);
+    const top = Math.max(...cells.map((c) => c.amount), 1);
+    hive3d.update({
+      cells: cells.map((c) => ({
+        x: (c.x - cx) / HIVE_D, z: (c.y - cy) / HIVE_D, kind: c.kind, name: c.name, value: c.value,
+        h: c.kind === "next" || c.kind === "later" ? 0.05 : 0.2 + 1.6 * (c.amount / top),
+      })),
+      drops: reduceMotion ? [] : dropPairs,
     });
-    // Honey drops: from the newest buyer's edge to the edge of each earlier buyer it rebated, and to the researcher.
+    return;
+  }
+
+  render("hive-flat", key, () => {
+    // Shapes first, then the moving drops, then the text, so drops pass *under* the numbers.
+    let shapes = "", texts = "";
+    for (const c of cells) {
+      const cls = { res: "cell-res", first: "cell-first", bought: "cell-bought", next: "cell-next", later: "cell-later" }[c.kind];
+      const tip = c.b ? `<title>${esc(c.name)} (${esc(c.b.buyer)}): paid ${hbar(c.b.paid)}, got back ${hbar(c.b.rebates)}, net ${hbar(c.b.net)} HBAR</title>` : "";
+      shapes += `<path class="cell ${cls}" d="${hexPath(c.x, c.y)}">${tip}</path>`;
+      const [tn, tv] = c.kind === "res" ? ["t-res", "t-res"] : c.b ? ["t-name", "t-val"] : ["t-sched", "t-sched"];
+      texts += `<text class="${tn}" x="${c.x}" y="${c.y - (c.kind === "res" ? 4 : 6)}">${esc(c.name)}</text>
+        <text class="${tv}" x="${c.x}" y="${c.y + 14}">${esc(c.value)}</text>`;
+    }
     let drops = "";
     if (!reduceMotion) {
-      const last = Math.min(r.buyers.length, HIVE_SLOTS.length) - 1;
-      const [fx, fy] = at(HIVE_SLOTS[last]);
-      const targets = r.buyers.slice(0, last).map((b, i) => (b.rebates > 0n ? at(HIVE_SLOTS[i]) : null)).filter(Boolean);
-      targets.push([cx, cy]);
-      drops = targets.map(([tx, ty], i) => {
-        const d = Math.hypot(tx - fx, ty - fy) || 1, ux = (tx - fx) / d, uy = (ty - fy) / d, k = 30;
-        const path = `M${(fx + ux * k).toFixed(1)} ${(fy + uy * k).toFixed(1)} L${(tx - ux * k).toFixed(1)} ${(ty - uy * k).toFixed(1)}`;
+      drops = dropPairs.map(([from, to], i) => {
+        const f = cells[from], t = cells[to];
+        const d = Math.hypot(t.x - f.x, t.y - f.y) || 1, ux = (t.x - f.x) / d, uy = (t.y - f.y) / d, k = 30;
+        const path = `M${(f.x + ux * k).toFixed(1)} ${(f.y + uy * k).toFixed(1)} L${(t.x - ux * k).toFixed(1)} ${(t.y - uy * k).toFixed(1)}`;
         return `<circle class="drop" r="4"><animateMotion dur="1.8s" begin="${(i * 0.45).toFixed(2)}s" repeatCount="indefinite" path="${path}"/></circle>`;
       }).join("");
     }
     // Crop the frame to the rows actually drawn, so a young hive doesn't float in empty space.
-    const ys = [cy, ...HIVE_SLOTS.slice(0, shown).map((sl) => at(sl)[1])];
+    const ys = cells.map((c) => c.y);
     const top = Math.min(...ys) - 50, height = Math.max(...ys) + 50 - top;
-    const back = r.buyers.reduce((s, b) => s + b.rebates, 0n);
-    const label = `${r.symbol ?? "Report"} report #${r.reportId}: ${r.buyers.length} buyers, ${hbar(back)} HBAR paid back to earlier buyers, researcher earned ${hbar(r.researcherRevenue)} HBAR`;
-    return `<svg viewBox="0 ${top.toFixed(0)} ${W} ${height.toFixed(0)}" role="img" aria-label="${esc(label)}">${shapes}${drops}${texts}</svg>
-      <figcaption class="hive-cap"><b>${esc(r.symbol ?? "Report")} report #${esc(r.reportId)}</b>: ${r.buyers.length} agent${r.buyers.length === 1 ? "" : "s"} share it, and ${hbar(back)} HBAR has gone back to earlier buyers. Each cell shows what that agent really paid.</figcaption>`;
+    return `<svg viewBox="0 ${top.toFixed(0)} ${W} ${height.toFixed(0)}" role="img" aria-hidden="true">${shapes}${drops}${texts}</svg>`;
   });
 }
 
@@ -269,7 +307,7 @@ function priceChart(r) {
 }
 
 function reportCard(r) {
-  const risk = r.risk ? `<span class="risk risk-${esc(r.risk.toLowerCase())}">${esc(r.risk)} risk${r.score != null ? ` · ${esc(r.score)}` : ""}</span>` : `<span class="risk">risk —</span>`;
+  const risk = r.risk ? `<span class="risk risk-${esc(r.risk.toLowerCase())}">${esc(r.risk)} risk${r.score != null ? `, ${esc(r.score)}` : ""}</span>` : `<span class="risk">risk —</span>`;
   const status = r.expired ? `<span class="pill pill-muted">expired</span>`
     : `<span class="pill">now <b>${hbar(r.currentPrice)} HBAR</b> for buyer #${r.nextPurchase}</span>`;
   const rows = r.buyers.map((b) => `<tr>
@@ -282,7 +320,7 @@ function reportCard(r) {
       <div class="report-title">${icon("file")}<h3>${esc(r.symbol ?? "Unknown token")}</h3><span class="muted">report #${esc(r.reportId)}</span>${risk}</div>
       <div class="report-meta">${status}${txLink(r.tx, "published")}</div>
     </header>
-    <p class="muted small">by ${who(r.researcher)} · researcher earned <b class="gold">${hbar(r.researcherRevenue)} HBAR</b></p>
+    <p class="muted small">by ${who(r.researcher)}, researcher earned <b class="gold">${hbar(r.researcherRevenue)} HBAR</b></p>
     ${priceChart(r)}
     <ul class="legend" aria-hidden="true"><li><i class="sw sw-net"></i>Net cost</li><li><i class="sw sw-reb"></i>Rebated back</li><li><i class="sw sw-sched"></i>Scheduled price</li></ul>
     ${r.buyers.length ? `<div class="table-wrap"><table>
@@ -314,14 +352,14 @@ function feedItem(h, isNew) {
     : `<span class="sig bad" title="Signature does not match — anyone can post to this topic">unverified</span>`;
   let kind = "", title = "", body = "";
   if (b.type === "REPORT_PUBLISHED") {
-    kind = "pub"; title = `${who(b.agent)} published a <b>${esc(b.symbol)}</b> report · <span class="risk risk-${esc(String(b.risk).toLowerCase())}">${esc(b.risk)}</span>`;
-    body = `<p class="muted small">report #${esc(b.reportId)} · risk score ${esc(b.score)} ${txLink(b.tx)}</p>`;
+    kind = "pub"; title = `${who(b.agent)} published a <b>${esc(b.symbol)}</b> report, <span class="risk risk-${esc(String(b.risk).toLowerCase())}">${esc(b.risk)}</span>`;
+    body = `<p class="muted small">report #${esc(b.reportId)}, risk score ${esc(b.score)} ${txLink(b.tx)}</p>`;
   } else if (b.type === "DECISION") {
     const swap = b.action === "SWAP";
     kind = swap ? "swap" : "refuse";
     title = `${who(b.agent)} decided <span class="act act-${swap ? "swap" : "refuse"}">${esc(b.action)}</span> on <b>${esc(b.symbol)}</b>`;
     body = `<p class="reason">“${esc(b.reason)}”</p>
-      <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)}${b.conf != null ? ` (${Math.round(Number(b.conf) * 100)}% conf.)` : ""} · ${esc(b.risk)} risk · ${esc(b.size)} HBAR</p>
+      <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)}${b.conf != null ? ` (${Math.round(Number(b.conf) * 100)}% conf.)` : ""}, ${esc(b.risk)} risk, ${esc(b.size)} HBAR</p>
       ${guardrailGrid(Array.isArray(b.failed) ? b.failed : [])}`;
   } else if (b.type === "RESEARCH") {
     const buy = b.action === "BUY";
@@ -330,7 +368,7 @@ function feedItem(h, isNew) {
       ? `${who(b.agent)} <span class="act act-buy">bought</span> the <b>${esc(b.symbol)}</b> report for <b class="gold">${esc(b.price)} HBAR</b>`
       : `${who(b.agent)} <span class="act act-skip">skipped</span> the <b>${esc(b.symbol)}</b> report at <b>${esc(b.price)} HBAR</b> — waiting for the price to fall`;
     body = `<p class="reason">“${esc(b.reason)}”</p>
-      <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)} · report #${esc(b.reportId)}</p>
+      <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)}, report #${esc(b.reportId)}</p>
       ${guardrailGrid(Array.isArray(b.failed) ? b.failed : [], RESEARCH_CHECKS)}`;
   } else if (b.type === "OUTCOME") {
     const ok = b.status === "EXECUTED";
@@ -384,7 +422,7 @@ function renderPipeline(hcs) {
     `<li class="step ${state(i)}" style="--i:${i}"><span class="step-icon">${icon(ic)}</span><span class="step-t">${t}</span><span class="step-s">${sub}</span></li>`).join(""));
   const actClass = { SWAP: "swap", REFUSE: "refuse", BUY: "buy", SKIP: "skip" };
   $("pipe-latest").innerHTML = last
-    ? `Latest: ${who(last.body.agent)} → <span class="act act-${actClass[last.body.action] ?? "refuse"}">${esc(last.body.action)}</span> ${last.body.type === "RESEARCH" ? "report on " : ""}${esc(last.body.symbol)} · ${timeAgo(last.at)}`
+    ? `Latest: ${who(last.body.agent)} → <span class="act act-${actClass[last.body.action] ?? "refuse"}">${esc(last.body.action)}</span> ${last.body.type === "RESEARCH" ? "report on " : ""}${esc(last.body.symbol)}, ${timeAgo(last.at)}`
     : "No decisions yet";
 }
 
@@ -434,7 +472,7 @@ async function refreshDemoStatus() {
     st.textContent = s.busy ? "Another agent is running — watch the feed"
       : s.runsLeft <= 0 ? "Demo budget used up — thanks for trying!"
       : s.cooldownSec > 0 ? `Ready again in ${s.cooldownSec}s`
-      : `Ready · ${s.runsLeft} runs left`;
+      : `Ready, ${s.runsLeft} runs left`;
   } catch {
     btn.disabled = true;
     st.textContent = "One-click runs are offline right now — the feed below is still live";
@@ -520,10 +558,10 @@ async function refresh() {
   if (hcs.status === "fulfilled") { fresh = renderFeed(msgs); renderPipeline(msgs); } else fail("feed", "the HCS feed", hcs.reason);
   const ok = ev.status === "fulfilled" && hcs.status === "fulfilled";
   document.body.classList.toggle("is-stale", !ok);
-  $("status").textContent = ok ? `Live · updated ${new Date().toLocaleTimeString()}${fresh ? ` · ${fresh} new event${fresh > 1 ? "s" : ""}` : ""}` : "Reconnecting…";
+  $("status").textContent = ok ? `Live, updated ${new Date().toLocaleTimeString()}${fresh ? `, ${fresh} new event${fresh > 1 ? "s" : ""}` : ""}` : "Reconnecting…";
 }
 
-$("tryit-token").innerHTML = (cfg?.tokens ?? []).map((t) => `<option value="${esc(t.symbol)}"${t.symbol === "SAFE" ? " selected" : ""}>${esc(t.symbol)} · ${esc(t.name ?? t.symbol)}</option>`).join("");
+$("tryit-token").innerHTML = (cfg?.tokens ?? []).map((t) => `<option value="${esc(t.symbol)}"${t.symbol === "SAFE" ? " selected" : ""}>${esc(t.symbol)}, ${esc(t.name ?? t.symbol)}</option>`).join("");
 
 // The market tab (market.js) asks for a refresh after the user buys or publishes.
 window.addEventListener("sf:refresh", () => refresh());

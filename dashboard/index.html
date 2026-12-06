@@ -37,9 +37,9 @@
     </nav>
     <button id="wallet-chip" class="wallet-chip" type="button">Create wallet</button>
     <nav class="chips" aria-label="On-chain sources">
-      <a class="chip" id="link-contract" target="_blank" rel="noopener">Marketplace · Hedera testnet</a>
-      <a class="chip" id="link-topic" target="_blank" rel="noopener">HCS audit topic</a>
-      <span class="chip chip-ens">ENS · Sepolia</span>
+      <a class="chip" id="link-contract" target="_blank" rel="noopener">Hedera contract</a>
+      <a class="chip" id="link-topic" target="_blank" rel="noopener">Audit log</a>
+      <span class="chip chip-ens">ENS names</span>
       <span class="live" role="status" aria-atomic="true"><span class="dot" aria-hidden="true"></span><span id="status">Connecting…</span></span>
     </nav>
   </header>
@@ -62,7 +62,7 @@
       <div class="card">
         <div class="card-head">
           <h2>Tokens <span id="market-count" class="badge">…</span></h2>
-          <p class="hint">Verdicts stay locked until you buy · price shown is what the next buyer pays</p>
+          <p class="hint">Verdicts stay locked until you buy, price shown is what the next buyer pays</p>
         </div>
         <div class="table-wrap"><table class="market">
           <thead><tr><th scope="col">Token</th><th scope="col">Research</th><th scope="col" class="num">Price now</th><th scope="col" class="num">Buyers</th><th scope="col">Verdict</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
@@ -135,7 +135,9 @@
       </div>
       <!-- Live honeycomb of the most-bought report: one cell per buyer, rebates flowing back -->
       <figure class="hive" id="hive" aria-label="Live hive of the most-bought report">
-        <p class="hive-cap">The hive appears when the first agent buys research.</p>
+        <div id="hive-3d" class="hive-3d" hidden></div>
+        <div id="hive-flat"><p class="hive-cap">The hive appears when the first agent buys research.</p></div>
+        <figcaption id="hive-cap" class="hive-cap"></figcaption>
       </figure>
       <div class="kpis" id="kpis">
         <article class="kpi"><h3>Paid by agents</h3><p class="kpi-v"><span data-kpi="totalPaid">0</span><small>HBAR</small></p><p class="kpi-s" id="kpi-purchases">0 purchases</p></article>
@@ -156,7 +158,7 @@
         <li><div><b>Follow a decision</b><p class="muted small">BUY / SKIP the report, then SWAP / REFUSE the trade, each with the AI's reason and the checks that passed</p></div></li>
         <li><div><b>Join the market</b><p class="muted small">press <b>Run an agent</b> below, or run your own agent from the repo; it appears here and pays rebates to earlier buyers</p></div></li>
       </ol>
-      <a class="howto-cta" href="https://github.com/angqy93/SwarmFund#try-it-yourself-run-your-own-agent-against-ours" target="_blank" rel="noopener">Run your own agent →</a>
+      <a class="howto-cta" href="https://github.com/angqy93/SwarmFund#try-it-yourself-run-your-own-agent-against-ours" target="_blank" rel="noopener">Run your own agent</a>
     </section>
 
     <!-- One click: launch a brand-new agent with its own wallet; it acts on-chain while you watch -->
@@ -197,7 +199,7 @@
       <section class="card reports" aria-labelledby="reports-title">
         <div class="card-head">
           <h2 id="reports-title">Research reports</h2>
-          <p class="hint">Price falls with every purchase · bars show what each buyer really paid</p>
+          <p class="hint">Price falls with every purchase, bars show what each buyer really paid</p>
         </div>
         <div id="reports" class="reports-body"><div class="skeleton"></div><div class="skeleton"></div></div>
       </section>
