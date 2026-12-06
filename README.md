@@ -26,7 +26,7 @@ enforces it, so no agent has to trust another.
 | First buyer's net cost | **$3.47** (65% saved) |
 
 Split: first sale 90% researcher / 10% protocol. After that 50% researcher / 40% rebates / 10% protocol.
-Each buyer's lifetime rebates are capped at what they paid. These numbers are verified in `test/marketplace.test.cjs`.
+Each buyer's lifetime rebates are capped at what they paid. These numbers are verified in `contracts/test/marketplace.test.cjs`.
 
 ## Live on Hedera testnet
 | What | Address |
@@ -42,6 +42,35 @@ Each buyer's lifetime rebates are capped at what they paid. These numbers are ve
 | Trader beta | [0xeEECE05252378e35417E759E1f6A293aF12AA7Ee](https://hashscan.io/testnet/account/0xeEECE05252378e35417E759E1f6A293aF12AA7Ee) |
 | Trader gamma | [0x41424B853A704f7bDBc66408f2605Cd4B0242549](https://hashscan.io/testnet/account/0x41424B853A704f7bDBc66408f2605Cd4B0242549) |
 
+## Proof it works (Hedera testnet)
+| What happened | Evidence |
+|---|---|
+| Alpha bought the SAFE report, then autonomously **swapped** | [swap tx](https://hashscan.io/testnet/transaction/0xfd260673005a10ab2302a63e6944f1113ea8ff39e3e0ce579e503fe3e72fc402) |
+| Beta bought the EXM report and **refused** to trade (HIGH risk) | HCS decision log below |
+| Gamma bought the same SAFE report **cheaper** (8 HBAR instead of 10) and swapped | [swap tx](https://hashscan.io/testnet/transaction/0x7d4de0c4f5dcbd3770a74cab3237a0c3276500d293e15eb20c908ea833a0eb21) |
+| Alpha **withdrew its rebate** from later buyers (3.2 HBAR) | [withdraw tx](https://hashscan.io/testnet/transaction/0xae1ca10458854dd9b8a8a9ceffb6769034ed0d784693c15891d0a9a140a17b74) |
+| Gamma **skipped** a report that cost too much for its plan | HCS message #11 |
+| Every BUY / SKIP / SWAP / REFUSE decision, recorded before acting | [HCS topic 0.0.11755238](https://hashscan.io/testnet/topic/0.0.11755238) |
+
+## ENS identities (Sepolia)
+| Name | Role | Records the agents read at runtime |
+|---|---|---|
+| `researcher.swarmfund-team42.eth` | researcher | `url` (endpoint), `com.swarmfund.marketplace`, `com.swarmfund.hedera-evm` (signing key), `com.swarmfund.hcs-topic` |
+| `alpha.swarmfund-team42.eth` · `beta.…` · `gamma.…` | traders | address, role, Hedera address |
+
+Traders never hard-code the researcher: they resolve its ENS name, pay the contract named in its records, and only
+trust a report signed by the key in `com.swarmfund.hedera-evm`. Code: [`agents/src/lib/ens.mjs`](agents/src/lib/ens.mjs),
+setup: [`agents/scripts/setup-ens.mjs`](agents/scripts/setup-ens.mjs).
+
+## Sponsor integrations
+| Sponsor | Where in the code |
+|---|---|
+| Hedera smart contracts (EVM) | [`contracts/src/SwarmFundMarketplace.sol`](contracts/src/SwarmFundMarketplace.sol), swaps on [`contracts/src/demo/MiniAMM.sol`](contracts/src/demo/MiniAMM.sol) |
+| Hedera Consensus Service | [`agents/src/lib/hcs.mjs`](agents/src/lib/hcs.mjs), written before every action in [`agents/src/trader.mjs`](agents/src/trader.mjs) |
+| Hedera mirror node | token holder analysis in [`agents/src/lib/research.mjs`](agents/src/lib/research.mjs) |
+| ENS (Sepolia) | [`agents/src/lib/ens.mjs`](agents/src/lib/ens.mjs), [`agents/scripts/setup-ens.mjs`](agents/scripts/setup-ens.mjs) |
+| AI decisions + guardrails | [`agents/src/lib/ai.mjs`](agents/src/lib/ai.mjs), [`agents/src/lib/guardrails.mjs`](agents/src/lib/guardrails.mjs) |
+
 ## Repository
 | Folder | Owner | What |
 |---|---|---|
@@ -56,7 +85,7 @@ Each buyer's lifetime rebates are capped at what they paid. These numbers are ve
 npm install
 cp .env.example .env        # fill in keys
 npm run compile             # compile + export ABIs
-npm test                    # 8 contract + 13 agent tests
+npm test                    # contract + agent + dashboard tests
 ```
 If the Solidity compiler can't download, set `USE_SOLCJS=1` first.
 Run order on testnet: `npm run deploy` → `npm run setup:agents` → `npm run setup:hcs` → `npm run setup:ens`

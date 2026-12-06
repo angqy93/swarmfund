@@ -1,18 +1,22 @@
 # Demo video script (≤ 4 minutes) — Member C records, B drives the terminals
 
-Layout: dashboard on the left, two terminals on the right (researcher · traders).
+**Before filming:** follow `agents/README.md` → "Before recording the demo" (fresh reports, tunnel, reset journals).
+Layout: dashboard on the left, terminals on the right (researcher · traders).
+Wording: say "the AI proposes" only if `ANTHROPIC_API_KEY` is set; in rules-only mode say "the agent proposes".
 
 | Time | Show | Say |
 |---|---|---|
-| 0:00 | Title slide | One-liner + problem (see `pitch.md`) |
-| 0:20 | Dashboard → ENS agent cards | "Every agent has an ENS identity. Traders find the researcher by resolving `researcher.<name>.eth` — endpoint, payment contract and signing key all come from ENS." |
-| 0:40 | Terminal: `npm run researcher -- --publish` | "The researcher analyses two tokens on Hedera — EXM and SAFE — and publishes signed reports on-chain." |
-| 1:10 | Terminal: `trader --agent alpha --token SAFE` | "Alpha buys the SAFE report for 10 HBAR, verifies hash + signature, the LLM proposes SWAP, all 10 guardrails pass, the decision goes to HCS, and the swap executes." → open HashScan tx |
-| 1:50 | Terminal: `trader --agent beta --token EXM` | "Beta buys the EXM report. Mint authority on, one wallet holds 90%, liquidity unlocked → HIGH risk. Trade refused." → show the failed checks |
-| 2:20 | Terminal: `trader --agent gamma --token SAFE` + dashboard | "Gamma buys the same SAFE report for 8 HBAR — cheaper — and Alpha just received a rebate." Point at the rebate on the dashboard |
-| 2:50 | `withdraw --key TRADER_ALPHA_KEY` + HashScan | "Alpha withdraws its rebate. Research once, pay together." |
-| 3:10 | Dashboard → HCS feed | "Every decision is on Hedera Consensus Service — auditable forever." |
-| 3:30 | Economics chart / table | The 10-buyer numbers, closing line |
+| 0:00 | Title slide | Problem + one-liner (see `pitch.md`) |
+| 0:20 | Dashboard → ENS agent cards | "Every agent has an ENS name. Traders find the researcher by resolving `researcher.swarmfund-team42.eth`: its endpoint, payment contract and signing key all come from ENS, nothing is hard-coded." |
+| 0:40 | `npm run researcher -- --publish` | "The researcher analyses two tokens on Hedera, EXM and SAFE, and publishes signed reports on-chain." |
+| 1:00 | `trader --agent alpha --token SAFE` | "Alpha plans a 100 HBAR position, so a 10 HBAR report is worth it: BUY. It verifies the hash and signature, proposes SWAP, all 10 guardrails pass, the decision goes to HCS, and the swap executes." → HashScan tx |
+| 1:40 | `trader --agent gamma --token SAFE` | "The report is now 8 HBAR. Gamma only plans 50 HBAR, so 8 is 16% of its plan, over its 15% cap: it **skips and waits** for the price to fall. That decision is on HCS too." |
+| 2:00 | `trader --agent beta --token SAFE` + dashboard | "Beta buys at 8. Alpha, the first buyer, just got a rebate." → point at the rebate |
+| 2:20 | `trader --agent gamma --token SAFE` | "Now it's 6 HBAR, under gamma's cap: it buys and swaps. Alpha is rebated again. Waiting paid off for gamma; buying first paid off for alpha." |
+| 2:45 | `trader --agent beta --token EXM` | "The EXM report: mint authority on, one wallet holds most of the supply, liquidity unlocked. HIGH risk, so the trade is **refused**." → show the failed checks |
+| 3:05 | `withdraw --key TRADER_ALPHA_KEY` + HashScan | "Alpha withdraws its rebates. Research once, pay together." |
+| 3:20 | Dashboard → HCS feed | "Every BUY, SKIP, SWAP and REFUSE is on Hedera Consensus Service, recorded before the agent acted." |
+| 3:40 | Economics table | 10 buyers: researcher earns $30 instead of $10, first buyer pays $3.47. Closing line. |
 
-Hedera judges must see: **the agent making a decision and acting on it** (Alpha's swap).
-ENS judges must see: **names resolving live** and the live demo URL.
+Hedera judges must see: **an agent making a decision and acting on it** (alpha's swap, gamma's skip).
+ENS judges must see: **names resolving live** and the **live demo URL**.

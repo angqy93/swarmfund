@@ -66,11 +66,10 @@ How to use this file:
 ---
 
 ## ✅ Already done
-- Project structure, per-folder READMEs, `docs/` (architecture, pitch, demo script, submission checklist)
-- Contracts: `SwarmFundMarketplace.sol`, `TestToken.sol`, `MiniAMM.sol` — 8/8 tests passing; ABIs exported to `shared/abi/`
-- Agents written (not yet run on testnet): researcher, trader, withdraw + libs (ENS, HCS, research, AI, guardrails, venue)
-- Agent unit tests: 13/13 passing
-- TODO scripts have full specs in their headers: `deploy-hedera.cjs`, `setup-agents.mjs`, `create-hcs-topic.mjs`, `setup-ens.mjs`, `dashboard/app.js`
+- A: contracts live on Hedera testnet, 4 funded agent wallets, HCS topic `0.0.11755238`, HashScan links in README
+- B: ENS names on Sepolia (`*.swarmfund-team42.eth`), researcher live via tunnel, real SWAP + REFUSE + rebate on testnet, smart buyer (BUY/SKIP logged to HCS)
+- Tests: 8 contract + 21 agent passing
+- Docs: architecture, pitch, demo script (updated to the smart-buyer run order), submission checklist
 
 ## 🚧 Blockers
 - Contract tests on Windows: Hardhat native binding missing (npm optional-deps bug) — agent tests unaffected.
@@ -80,7 +79,10 @@ How to use this file:
   3. Plain check names: `risk-acceptable` → "Risk low enough", `price-impact` → "Moves price < 3%", etc.
   4. New HCS message type `RESEARCH` (action BUY/SKIP, price, reason): show it in the feed, e.g. "gamma skipped the EXM report at 8 HBAR: 16% of its plan".
   5. Brand: follow `docs/brand.md` (gold as the only accent, hexagons, no violet).
-  6. Video: update `docs/demo-script.md` to the new run order in `agents/README.md` (gamma skips at 8, buys at 6) and say "the agent proposes" unless an AI key is set.
+  6. ✅ Video script: `docs/demo-script.md` updated to the smart-buyer run order (gamma skips at 8, buys at 6).
+- **Before filming (anyone):** add an `ANTHROPIC_API_KEY` to `.env` and remove `AI_MODE=rules` from `.env.agents`, otherwise every decision is labelled "rules-only" — weak for the *Smartest* DeFi Agent prize.
+- **Before filming:** `.env.agents` needs `TRADER_GAMMA_EXPOSURE_HBAR=50` (gamma's skip); top up wallets with `npm run setup:agents`.
+- **C:** merge `HJ` into `main` once the 6 dashboard fixes above are done, then deploy → live demo URL (ENS prize requires it).
 - _(write here: what's blocked, who can unblock it)_
 
 ## 📝 Decisions log

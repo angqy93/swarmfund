@@ -6,5 +6,6 @@
 | ChatGPT | Concept critique, requirements spec, economic model | Team compared options and made final decisions |
 | _add yours_ | | |
 
-Runtime AI: trading agents call an LLM (`agents/src/lib/ai.mjs`) to *propose* SWAP/REFUSE.
-The final decision is made by deterministic guardrails (`agents/src/lib/guardrails.mjs`).
+Runtime AI: trading agents call an LLM (`agents/src/lib/ai.mjs`) twice: to *propose* BUY/SKIP on a research report
+(is it worth its price?) and SWAP/REFUSE on the trade. Final decisions are made by deterministic guardrails
+(`agents/src/lib/guardrails.mjs`). Without an API key the agents run a clearly labelled rules-only mode.
