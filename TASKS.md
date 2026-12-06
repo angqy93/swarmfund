@@ -74,11 +74,11 @@ How to use this file:
 ## 🚧 Blockers
 - Contract tests on Windows: Hardhat native binding missing (npm optional-deps bug) — agent tests unaffected.
 - **C (dashboard, branch HJ) — please do before going public:**
-  1. `dashboard/index.html`: load `ethers@6.17.0` instead of `6.13.4`. The old version can't read ENSv2 names, so the agent cards say "Not registered" (they are registered).
-  2. Show agents by ENS name (alpha/beta/gamma/researcher) instead of `0x963e…`; the page already loads the ENS profiles.
-  3. Plain check names: `risk-acceptable` → "Risk low enough", `price-impact` → "Moves price < 3%", etc.
-  4. New HCS message type `RESEARCH` (action BUY/SKIP, price, reason): show it in the feed, e.g. "gamma skipped the EXM report at 8 HBAR: 16% of its plan".
-  5. Brand: follow `docs/brand.md` (gold as the only accent, hexagons, no violet).
+  1. ✅ `dashboard/index.html`: load `ethers@6.17.0` instead of `6.13.4`. The old version can't read ENSv2 names, so the agent cards say "Not registered" (they are registered).
+  2. ✅ Show agents by ENS name (alpha/beta/gamma/researcher) instead of `0x963e…`; the page already loads the ENS profiles.
+  3. ✅ Plain check names: `risk-acceptable` → "Risk low enough", `price-impact` → "Moves price < 3%", etc.
+  4. ✅ New HCS message type `RESEARCH` (action BUY/SKIP, price, reason): show it in the feed, e.g. "gamma skipped the EXM report at 8 HBAR: 16% of its plan".
+  5. ✅ Brand: follow `docs/brand.md` (gold as the only accent, hexagons, no violet).
   6. ✅ Video script: `docs/demo-script.md` updated to the smart-buyer run order (gamma skips at 8, buys at 6).
 - **Before filming (anyone):** add an `ANTHROPIC_API_KEY` to `.env` and remove `AI_MODE=rules` from `.env.agents`, otherwise every decision is labelled "rules-only" — weak for the *Smartest* DeFi Agent prize.
 - **Before filming:** `.env.agents` needs `TRADER_GAMMA_EXPOSURE_HBAR=50` (gamma's skip); top up wallets with `npm run setup:agents`.

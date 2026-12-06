@@ -21,6 +21,16 @@ const EVENTS = new ethers.Interface([
 const GUARDRAILS = ["testnet-only", "report-signature", "report-hash-onchain", "report-fresh", "risk-acceptable",
   "within-budget", "liquidity", "price-impact", "no-duplicate", "model-approves"];
 
+// Plain labels for the projector; the code names stay in the tooltip.
+const CHECK_LABEL = {
+  "testnet-only": "Testnet only", "report-signature": "Signed by researcher", "report-hash-onchain": "Matches on-chain hash",
+  "report-fresh": "Report is fresh", "risk-acceptable": "Risk low enough", "within-budget": "Within budget",
+  "liquidity": "Enough liquidity", "price-impact": "Moves price < 3%", "no-duplicate": "Not a repeat",
+  "model-approves": "AI agrees", "research-worth-it": "Worth its price",
+};
+// The 3 smart-buyer checks in guardrails.mjs → evaluateResearch, same order.
+const RESEARCH_CHECKS = ["research-worth-it", "within-budget", "model-approves"];
+
 const ENS_KEYS = { role: "com.swarmfund.role", hederaEvm: "com.swarmfund.hedera-evm", url: "url",
   marketplace: "com.swarmfund.marketplace", description: "description" };
 
@@ -60,7 +70,9 @@ const keyOf = (v) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toSt
 let ensByAddress = new Map();
 const who = (addr) => {
   const name = addr && ensByAddress.get(addr.toLowerCase());
-  return name ? `<span class="ens-name" title="${esc(addr)}">${esc(name)}</span>` : `<span class="mono" title="${esc(addr)}">${esc(short(addr))}</span>`;
+  if (!name) return `<span class="mono" title="${esc(addr)}">${esc(short(addr))}</span>`;
+  const dot = name.indexOf(".");
+  return `<span class="ens-name" title="${esc(name)} · ${esc(addr)}">${esc(dot > 0 ? name.slice(0, dot) : name)}${dot > 0 ? `<span class="ens-parent">${esc(name.slice(dot))}</span>` : ""}</span>`;
 };
 
 /** Re-render a container only when its data changed, so animations and hover state don't reset every 10s. */
@@ -224,10 +236,11 @@ function renderReports(reports) {
 
 const empty = (ic, title, text) => `<div class="empty">${icon(ic, "i i-lg")}<p class="empty-t">${title}</p><p class="muted">${text}</p></div>`;
 
-function guardrailGrid(failed = []) {
+function guardrailGrid(failed = [], checks = GUARDRAILS) {
   const bad = new Set(failed);
-  return `<ul class="guards" aria-label="${GUARDRAILS.length - bad.size} of ${GUARDRAILS.length} guardrails passed">${GUARDRAILS.map((g) =>
-    `<li class="${bad.has(g) ? "fail" : "pass"}" title="${g}">${icon(bad.has(g) ? "x" : "check", "i i-xs")}<span>${g}</span></li>`).join("")}</ul>`;
+  const nBad = checks.filter((g) => bad.has(g)).length;
+  return `<ul class="guards" aria-label="${checks.length - nBad} of ${checks.length} checks passed">${checks.map((g) =>
+    `<li class="${bad.has(g) ? "fail" : "pass"}" title="${g}">${icon(bad.has(g) ? "x" : "check", "i i-xs")}<span>${esc(CHECK_LABEL[g] ?? g)}</span></li>`).join("")}</ul>`;
 }
 
 function feedItem(h, isNew) {
@@ -245,6 +258,15 @@ function feedItem(h, isNew) {
     body = `<p class="reason">“${esc(b.reason)}”</p>
       <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)}${b.conf != null ? ` (${Math.round(Number(b.conf) * 100)}% conf.)` : ""} · ${esc(b.risk)} risk · ${esc(b.size)} HBAR</p>
       ${guardrailGrid(Array.isArray(b.failed) ? b.failed : [])}`;
+  } else if (b.type === "RESEARCH") {
+    const buy = b.action === "BUY";
+    kind = buy ? "buy" : "skip";
+    title = buy
+      ? `${who(b.agent)} <span class="act act-buy">bought</span> the <b>${esc(b.symbol)}</b> report for <b class="gold">${esc(b.price)} HBAR</b>`
+      : `${who(b.agent)} <span class="act act-skip">skipped</span> the <b>${esc(b.symbol)}</b> report at <b>${esc(b.price)} HBAR</b> — waiting for the price to fall`;
+    body = `<p class="reason">“${esc(b.reason)}”</p>
+      <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)} · report #${esc(b.reportId)}</p>
+      ${guardrailGrid(Array.isArray(b.failed) ? b.failed : [], RESEARCH_CHECKS)}`;
   } else if (b.type === "OUTCOME") {
     const ok = b.status === "EXECUTED";
     kind = ok ? "swap" : "refuse";
@@ -254,7 +276,7 @@ function feedItem(h, isNew) {
   } else {
     kind = "other"; title = esc(b.type);
   }
-  const ic = { pub: "file", swap: "swap", refuse: "x", other: "scroll" }[kind];
+  const ic = { pub: "file", swap: "swap", refuse: "x", buy: "cart", skip: "cart", other: "scroll" }[kind];
   return `<li class="ev ev-${kind}${isNew ? " is-new" : ""}">
     <span class="ev-icon">${icon(ic)}</span>
     <div class="ev-main"><p class="ev-title">${title}</p>${body}</div>
@@ -272,22 +294,32 @@ function renderFeed(hcs) {
 }
 
 function renderPipeline(hcs) {
-  const last = hcs.find((h) => h.body.type === "DECISION" && h.verified);
-  const failed = new Set(last?.body.failed ?? []);
+  // Newest signed decision of either kind: a SKIP stops the flow at step 2, a DECISION runs it to the end.
+  const last = hcs.find((h) => h.verified && (h.body.type === "DECISION" || h.body.type === "RESEARCH"));
+  const skipped = last?.body.type === "RESEARCH" && last.body.action === "SKIP";
+  const bought = last?.body.type === "RESEARCH" && last.body.action === "BUY";
+  const refused = last?.body.type === "DECISION" && last.body.action === "REFUSE";
+  const failed = new Set(last?.body.type === "DECISION" ? last.body.failed ?? [] : []);
   const steps = [
     ["search", "ENS discovery", "find researcher"],
-    ["cart", "Buy report", "falling price"],
+    ["cart", "Worth it?", "BUY or SKIP the report"],
     ["shield", "Verify", "hash + signature"],
-    ["cpu", "LLM proposes", "SWAP or REFUSE"],
+    ["cpu", "AI proposes", "SWAP or REFUSE"],
     ["checks", "10 guardrails", "can veto"],
     ["scroll", "HCS audit", "before acting"],
-    ["swap", last?.body.action === "REFUSE" ? "Refuse" : "Swap", "on Hedera"],
+    ["swap", refused ? "Refuse" : "Swap", "on Hedera"],
   ];
-  const state = (i) => !last ? "" : (i === 4 && failed.size) || (i === 6 && last.body.action === "REFUSE") ? "bad" : "ok";
-  render("steps", [last?.sequence, last?.body.action], () => steps.map(([ic, t, s], i) =>
-    `<li class="step ${state(i)}" style="--i:${i}"><span class="step-icon">${icon(ic)}</span><span class="step-t">${t}</span><span class="step-s">${s}</span></li>`).join(""));
+  const state = (i) => {
+    if (!last) return "";
+    if (skipped) return i === 0 ? "ok" : i === 1 ? "bad" : "";
+    if (bought) return i <= 2 ? "ok" : "";
+    return (i === 4 && failed.size) || (i === 6 && refused) ? "bad" : "ok";
+  };
+  render("steps", [last?.sequence, last?.body.action], () => steps.map(([ic, t, sub], i) =>
+    `<li class="step ${state(i)}" style="--i:${i}"><span class="step-icon">${icon(ic)}</span><span class="step-t">${t}</span><span class="step-s">${sub}</span></li>`).join(""));
+  const actClass = { SWAP: "swap", REFUSE: "refuse", BUY: "buy", SKIP: "skip" };
   $("pipe-latest").innerHTML = last
-    ? `Latest: ${who(last.body.agent)} → <span class="act act-${last.body.action === "SWAP" ? "swap" : "refuse"}">${esc(last.body.action)}</span> ${esc(last.body.symbol)} · ${timeAgo(last.at)}`
+    ? `Latest: ${who(last.body.agent)} → <span class="act act-${actClass[last.body.action] ?? "refuse"}">${esc(last.body.action)}</span> ${last.body.type === "RESEARCH" ? "report on " : ""}${esc(last.body.symbol)} · ${timeAgo(last.at)}`
     : "No decisions yet";
 }
 
@@ -299,7 +331,7 @@ function agentCard(p) {
   const row = (k, v, link) => (v ? `<div><dt>${k}</dt><dd>${link ? `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>` : `<span class="mono">${esc(v)}</span>`}</dd></div>` : "");
   const safeUrl = /^https?:\/\//.test(p.url ?? "") ? p.url : null;
   return `<article class="agent ${p.role === "researcher" ? "agent-researcher" : ""}">
-    <div class="agent-top">${icon(p.role === "researcher" ? "file" : "bot")}<h3>${esc(p.name)}</h3><span class="role">${esc(p.role ?? "agent")}</span></div>
+    <div class="agent-top">${icon(p.role === "researcher" ? "file" : "bot")}<h3>${esc(p.name.split(".")[0])}<span class="agent-parent">.${esc(p.name.split(".").slice(1).join("."))}</span></h3><span class="role">${esc(p.role ?? "agent")}</span></div>
     ${p.description ? `<p class="muted small">${esc(p.description)}</p>` : ""}
     <dl>${row("address", p.address)}${row("hedera", p.hederaEvm)}${row("endpoint", safeUrl, true)}${row("marketplace", p.marketplace)}</dl>
     <a class="ens-link" href="https://sepolia.app.ens.domains/${esc(p.name)}" target="_blank" rel="noopener">View on ENS ${icon("ext", "i i-xs")}</a>

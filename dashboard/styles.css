@@ -1,5 +1,5 @@
 /* SwarmFund live dashboard — dark, projector-first, data-dense.
-   Colour meaning: gold = money / researcher · green = rebates, SWAP · red = REFUSE · violet = ENS identity. */
+   Colour meaning: gold = money / researcher · green = rebates, SWAP · red = REFUSE · ENS names in bold white (brand: gold is the only accent). */
 :root {
   color-scheme: dark;
   --bg: #070a12;
@@ -15,8 +15,8 @@
   --green-soft: rgba(52, 211, 153, .14);
   --red: #f87171;
   --red-soft: rgba(248, 113, 113, .14);
-  --violet: #a78bfa;
-  --violet-soft: rgba(167, 139, 250, .14);
+  --violet: #f5b544; /* retired: aliased to gold per docs/brand.md */
+  --violet-soft: rgba(245, 181, 68, .14);
   --radius: 14px;
   --font: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -63,7 +63,7 @@ em { font-style: normal; }
   transition: color .2s var(--ease), border-color .2s var(--ease);
 }
 a.chip:hover { color: var(--fg); border-color: var(--gold); }
-.chip-ens { color: var(--violet); border-color: rgba(167, 139, 250, .4); }
+.chip-ens { color: var(--gold); border-color: rgba(245, 181, 68, .4); }
 .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-family: var(--mono); color: var(--green); padding-left: 6px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(52, 211, 153, .6); animation: ping 2s infinite; }
 .is-stale .live { color: var(--gold); }
@@ -167,7 +167,8 @@ td { padding: 10px; border-bottom: 1px solid var(--border); }
 tbody tr { transition: background .2s var(--ease); }
 tbody tr:hover { background: rgba(255, 255, 255, .03); }
 .num { text-align: right; }
-.ens-name { color: var(--violet); font-weight: 600; }
+.ens-name { color: var(--fg); font-weight: 700; }
+.ens-parent { color: var(--muted); font-weight: 400; font-size: .85em; }
 .empty-inline { color: var(--muted); font-size: 14px; }
 
 /* ---------------------------------------------------------------- feed */
@@ -177,10 +178,14 @@ tbody tr:hover { background: rgba(255, 255, 255, .03); }
 .ev-swap { border-left-color: var(--green); }
 .ev-refuse { border-left-color: var(--red); }
 .ev-pub { border-left-color: var(--gold); }
+.ev-buy { border-left-color: var(--gold); }
+.ev-skip { border-left-color: var(--muted); }
 .ev-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface); color: var(--muted); }
 .ev-swap .ev-icon { color: var(--green); background: var(--green-soft); }
 .ev-refuse .ev-icon { color: var(--red); background: var(--red-soft); }
 .ev-pub .ev-icon { color: var(--gold); background: var(--gold-soft); }
+.ev-buy .ev-icon { color: var(--gold); background: var(--gold-soft); }
+.ev-skip .ev-icon { color: var(--fg); background: rgba(148, 163, 184, .16); }
 .ev-main { min-width: 0; display: grid; gap: 6px; }
 .ev-title { font-size: 15px; }
 .ev-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -188,11 +193,13 @@ tbody tr:hover { background: rgba(255, 255, 255, .03); }
 .act { font: 700 13px var(--mono); padding: 2px 8px; border-radius: 6px; }
 .act-swap { color: var(--green); background: var(--green-soft); }
 .act-refuse { color: var(--red); background: var(--red-soft); }
+.act-buy { color: var(--gold); background: var(--gold-soft); }
+.act-skip { color: var(--fg); background: rgba(148, 163, 184, .18); }
 .sig { display: inline-flex; align-items: center; gap: 4px; }
 .sig.ok { color: var(--green); }
 .sig.bad { color: var(--gold); }
 .guards { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; }
-.guards li { display: flex; align-items: center; gap: 6px; font: 12px var(--mono); color: var(--muted); }
+.guards li { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .guards .pass .i { color: var(--green); }
 .guards .fail { color: var(--red); font-weight: 700; }
 .is-new { animation: slide-in .6s var(--ease) both, flash 2.4s ease-out; }
@@ -200,14 +207,15 @@ tbody tr:hover { background: rgba(255, 255, 255, .03); }
 @keyframes flash { 0% { box-shadow: 0 0 0 1px var(--gold), 0 0 30px -4px rgba(245, 181, 68, .55); } 100% { box-shadow: none; } }
 
 /* ---------------------------------------------------------------- ENS agents */
-.agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
 .agent { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; display: grid; gap: 10px; align-content: start; transition: border-color .2s var(--ease), transform .2s var(--ease); }
 .agent:hover { border-color: rgba(167, 139, 250, .5); }
 .agent-researcher { border-color: rgba(245, 181, 68, .35); }
 .agent-top { display: flex; align-items: center; gap: 10px; }
 .agent-top .i { color: var(--violet); }
 .agent-researcher .agent-top .i { color: var(--gold); }
-.agent-top h3 { font-size: 16px; color: var(--violet); overflow-wrap: anywhere; }
+.agent-top h3 { font-size: 19px; color: var(--fg); line-height: 1.2; min-width: 0; }
+.agent-parent { display: block; font-size: 12px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
 .role { margin-left: auto; font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .08em; padding: 3px 8px; border-radius: 6px; background: var(--violet-soft); color: var(--violet); }
 .agent-researcher .role { background: var(--gold-soft); color: var(--gold); }
 .agent dl { margin: 0; display: grid; gap: 6px; }
