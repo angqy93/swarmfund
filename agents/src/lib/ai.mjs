@@ -158,7 +158,7 @@ export async function summarize(metrics, findings, riskLevel) {
       headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
         model, max_tokens: 200,
-        messages: [{ role: "user", content: `Write a 2-sentence due-diligence summary for token ${metrics.symbol}. Risk: ${riskLevel}. Findings: ${findings.join(" ")} Do not add facts.` }],
+        messages: [{ role: "user", content: `Write a 2-sentence due-diligence summary for token ${metrics.symbol}. Risk: ${riskLevel}. Findings: ${findings.join(" ")} Do not add facts. Plain text only: no markdown, no headings, no bullet points.` }],
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

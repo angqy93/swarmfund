@@ -405,3 +405,12 @@ details summary { cursor: pointer; color: var(--muted); }
   table.market th:nth-child(2), table.market td:nth-child(2), table.market th:nth-child(4), table.market td:nth-child(4) { display: none; }
   .topbar { flex-wrap: wrap; }
 }
+
+.choose { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--gold); border-radius: 12px; background: var(--gold-soft); }
+.choose h3 { font-size: 17px; }
+.opt { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); cursor: pointer; }
+.opt:has(input:checked) { border-color: var(--gold); }
+.opt input { accent-color: var(--gold); }
+.opt > span { flex: 1; }
+.opt-price { font-family: var(--mono); white-space: nowrap; }
+.choose { scroll-margin-top: 80px; }
