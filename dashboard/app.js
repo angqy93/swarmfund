@@ -1,37 +1,344 @@
-// =============================================================================
-// TODO (Member C · tasks C1–C2) — Fill the dashboard with LIVE data only.
-// ENS prize rule: no hard-coded values. Everything below must come from the chain.
-// =============================================================================
+// Live dashboard. Reads ONLY public chain data (ENS prize rule: no hard-coded values):
+//   marketplace events + HCS audit messages from the Hedera mirror node, agent profiles from Sepolia ENS.
+// All money logic lives in lib/model.js (tested); this file fetches, decodes and renders.
+import { buildReports, economics, decodeHcsMessage, hbar, esc, priceAt } from "./lib/model.js";
+
 const cfg = window.SWARMFUND_CONFIG;
+const { ethers } = window;
+const REFRESH_MS = 10_000;
+const ENS_TTL_MS = 60_000;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// Contract events to read (ABI: ../shared/abi/SwarmFundMarketplace.json — or paste the event fragments):
-//   ReportPublished(uint256 indexed reportId, address indexed researcher, bytes32 contentHash, uint256 initialPrice, uint256 minPrice, uint256 priceStep, uint64 expiresAt, string uri)
-//   ReportPurchased(uint256 indexed reportId, address indexed buyer, uint32 purchaseNumber, uint256 price, uint256 researcherShare, uint256 rebatePool, uint256 protocolShare)
-//   RebateCredited(uint256 indexed reportId, address indexed buyer, uint256 amount)
-// Amounts are TINYBARS → divide by 1e8 for HBAR.
+// Event fragments copied from SwarmFundMarketplace.sol, so the dashboard folder deploys on its own.
+const EVENTS = new ethers.Interface([
+  "event ReportPublished(uint256 indexed reportId, address indexed researcher, bytes32 contentHash, uint256 initialPrice, uint256 minPrice, uint256 priceStep, uint64 expiresAt, string uri)",
+  "event ReportPurchased(uint256 indexed reportId, address indexed buyer, uint32 purchaseNumber, uint256 price, uint256 researcherShare, uint256 rebatePool, uint256 protocolShare)",
+  "event RebateCredited(uint256 indexed reportId, address indexed buyer, uint256 amount)",
+  "event RebateOverflow(uint256 indexed reportId, uint256 amountToResearcher)",
+]);
 
-async function loadEconomics() {
-  // TODO: provider = new ethers.JsonRpcProvider(cfg.hederaRpc)
-  //       contract.queryFilter("ReportPurchased", cfg.deployBlock) etc.
-  //       If Hashio limits the block range, query in chunks, or use the mirror node:
-  //       `${cfg.mirrorNode}/api/v1/contracts/${cfg.marketplace}/results/logs?order=asc&limit=100`
-  //       Render: total researcher revenue, total rebates, #buyers, first buyer net cost.
+// The 10 checks in agents/src/lib/guardrails.mjs, in the same order.
+const GUARDRAILS = ["testnet-only", "report-signature", "report-hash-onchain", "report-fresh", "risk-acceptable",
+  "within-budget", "liquidity", "price-impact", "no-duplicate", "model-approves"];
+
+const ENS_KEYS = { role: "com.swarmfund.role", hederaEvm: "com.swarmfund.hedera-evm", url: "url",
+  marketplace: "com.swarmfund.marketplace", description: "description" };
+
+// ------------------------------------------------------------------ icons (Lucide, MIT)
+const ICON = {
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  cpu: '<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/>',
+  checks: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+  scroll: '<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
+  swap: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+  ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8M16 13H8M16 17H8"/>',
+  bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+};
+const icon = (name, cls = "i") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
+
+// ------------------------------------------------------------------ helpers
+const $ = (id) => document.getElementById(id);
+const short = (a) => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "—");
+const isTx = (h) => /^0x[0-9a-fA-F]{64}$/.test(String(h ?? ""));
+const txLink = (h, label = "tx") => (isTx(h)
+  ? `<a class="tx" href="https://hashscan.io/testnet/transaction/${esc(h)}" target="_blank" rel="noopener" aria-label="View transaction on HashScan">${label} ${icon("ext", "i i-xs")}</a>` : "");
+const hbarNum = (t) => Number(t) / 1e8;
+const fmt = (v) => v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+const timeAgo = (d) => {
+  const s = Math.max(0, Math.round((Date.now() - d.getTime()) / 1000));
+  return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : d.toLocaleTimeString();
+};
+const keyOf = (v) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x));
+
+// address → ENS name, only when ENS itself confirms it (HCS "ens" fields are self-claimed, so not trusted).
+let ensByAddress = new Map();
+const who = (addr) => {
+  const name = addr && ensByAddress.get(addr.toLowerCase());
+  return name ? `<span class="ens-name" title="${esc(addr)}">${esc(name)}</span>` : `<span class="mono" title="${esc(addr)}">${esc(short(addr))}</span>`;
+};
+
+/** Re-render a container only when its data changed, so animations and hover state don't reset every 10s. */
+const lastKey = {};
+function render(id, data, html) {
+  const k = keyOf(data);
+  if (lastKey[id] === k) return false;
+  lastKey[id] = k;
+  $(id).innerHTML = html();
+  return true;
 }
 
-async function loadFeed() {
-  // TODO: fetch(`${cfg.mirrorNode}/api/v1/topics/${cfg.hcsTopic}/messages?order=desc&limit=25`)
-  //       each message: base64 → JSON { v, body, signature }; show body.type, body.action,
-  //       body.symbol, body.reason; link tx → https://hashscan.io/testnet/transaction/<hash>
+function countTo(el, value) {
+  const from = Number(el.dataset.v ?? 0);
+  el.dataset.v = value;
+  if (reduceMotion || from === value) { el.textContent = fmt(value); return; }
+  const t0 = performance.now();
+  const tick = (t) => {
+    const k = Math.min(1, (t - t0) / 900);
+    el.textContent = fmt(from + (value - from) * (1 - (1 - k) ** 3));
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
-async function loadAgents() {
-  // TODO: provider = new ethers.JsonRpcProvider(cfg.sepoliaRpc)
-  //       for each name in cfg.ensNames: resolver = await provider.getResolver(name)
-  //       show resolver.getAddress() + getText("com.swarmfund.role" | "url" | "com.swarmfund.hedera-evm" | "description")
+// ------------------------------------------------------------------ data
+async function mirror(path) {
+  const r = await fetch(`${cfg.mirrorNode}${path}`);
+  if (!r.ok) throw new Error(`mirror node ${r.status}`);
+  return r.json();
 }
+
+async function fetchEvents() {
+  const out = [];
+  let path = `/api/v1/contracts/${cfg.marketplace}/results/logs?order=asc&limit=100`;
+  // shortcut: re-reads every log each refresh; fine for a demo's few hundred logs, switch to timestamp=gt: paging if it grows.
+  for (let page = 0; path && page < 20; page++) {
+    const j = await mirror(path);
+    for (const log of j.logs ?? []) {
+      let p = null;
+      try { p = EVENTS.parseLog({ topics: log.topics, data: log.data }); } catch { /* not one of ours (e.g. Withdrawn) */ }
+      if (!p) continue;
+      const e = { name: p.name, tx: log.transaction_hash };
+      p.fragment.inputs.forEach((inp, i) => { e[inp.name] = p.args[i]; });
+      e.reportId = String(e.reportId);
+      out.push(e);
+    }
+    path = j.links?.next ?? null;
+  }
+  return out;
+}
+
+async function fetchHcs() {
+  // shortcut: newest 100 messages only; enough for a demo run, page with links.next if the topic grows.
+  const j = await mirror(`/api/v1/topics/${cfg.hcsTopic}/messages?order=desc&limit=100`);
+  return (j.messages ?? []).map(decodeHcsMessage).filter(Boolean).map((h) => ({ ...h, verified: verifySig(h) }));
+}
+
+// The topic has no submit key: anyone can post. Only trust entries signed by the wallet they name.
+function verifySig(h) {
+  try { return ethers.verifyMessage(JSON.stringify(h.body), h.signature).toLowerCase() === String(h.body.agent).toLowerCase(); }
+  catch { return false; }
+}
+
+const sepolia = new ethers.JsonRpcProvider(cfg.sepoliaRpc, 11155111, { staticNetwork: true });
+let ensCache = { at: 0, promise: null };
+function fetchAgents() {
+  if (!ensCache.promise || Date.now() - ensCache.at > ENS_TTL_MS) {
+    ensCache = { at: Date.now(), promise: Promise.all(cfg.ensNames.map(resolveProfile)) };
+    ensCache.promise.catch(() => { ensCache.at = 0; }); // retry next refresh
+  }
+  return ensCache.promise;
+}
+
+async function resolveProfile(name) {
+  try {
+    const resolver = await sepolia.getResolver(name);
+    if (!resolver) return { name, missing: true };
+    const keys = Object.keys(ENS_KEYS);
+    const [address, ...texts] = await Promise.all([
+      resolver.getAddress().catch(() => null),
+      ...keys.map((k) => resolver.getText(ENS_KEYS[k]).catch(() => null)),
+    ]);
+    const p = { name, address };
+    keys.forEach((k, i) => { p[k] = texts[i] || null; });
+    return p;
+  } catch (e) {
+    return { name, error: e.shortMessage || e.message };
+  }
+}
+
+// ------------------------------------------------------------------ views
+function renderEconomics(reports) {
+  const e = economics(reports);
+  for (const el of document.querySelectorAll("[data-kpi]")) countTo(el, hbarNum(e[el.dataset.kpi]));
+  $("kpi-purchases").textContent = `${e.purchases} purchase${e.purchases === 1 ? "" : "s"} · ${reports.length} report${reports.length === 1 ? "" : "s"}`;
+  const f = e.firstBuyer;
+  const line = !reports.length ? "Waiting for the researcher agent to publish…"
+    : !f ? "Reports are live. Waiting for the first agent to buy…"
+    : f.paid === f.net ? `First buyer paid <em class="gold">${fmt(hbarNum(f.paid))} HBAR</em>. Every new buyer now pays them back.`
+    : `First buyer paid ${fmt(hbarNum(f.paid))} HBAR — net cost now <em class="green">${fmt(hbarNum(f.net))} HBAR</em>, <em class="green">${f.savedPct}% saved</em>.`;
+  render("hero-line", line, () => line);
+}
+
+function priceChart(r) {
+  const n = Math.max(10, r.buyers.length + 1);
+  const W = 640, H = 210, padX = 8, top = 26, base = H - 26;
+  const max = hbarNum(r.p0);
+  const slot = (W - padX * 2) / n, bw = Math.min(42, slot * 0.62);
+  const y = (v) => base - (v / max) * (base - top);
+  let bars = "";
+  for (let i = 1; i <= n; i++) {
+    const b = r.buyers[i - 1];
+    const x = padX + slot * (i - 1) + (slot - bw) / 2;
+    const scheduled = hbarNum(priceAt(r.p0, r.pMin, r.step, i));
+    if (b) {
+      const paid = hbarNum(b.paid), net = hbarNum(b.net);
+      bars += `<g class="bar" style="--d:${i * 60}ms">
+        <rect class="b-net" x="${x}" y="${y(net)}" width="${bw}" height="${base - y(net)}" rx="3"/>
+        ${paid > net ? `<rect class="b-reb" x="${x}" y="${y(paid)}" width="${bw}" height="${y(net) - y(paid)}" rx="3"/>` : ""}
+        <text class="v" x="${x + bw / 2}" y="${y(paid) - 7}">${fmt(net)}</text></g>`;
+    } else {
+      const next = i === r.buyers.length + 1 && !r.expired;
+      bars += `<g class="${next ? "next" : "sched"}">
+        <rect x="${x}" y="${y(scheduled)}" width="${bw}" height="${base - y(scheduled)}" rx="3"/>
+        <text class="v" x="${x + bw / 2}" y="${y(scheduled) - 7}">${next ? `next ${fmt(scheduled)}` : fmt(scheduled)}</text></g>`;
+    }
+    bars += `<text class="x" x="${x + bw / 2}" y="${H - 8}">#${i}</text>`;
+  }
+  const label = `Price schedule for report ${r.reportId}: ${r.buyers.map((b) => `buyer ${b.number} paid ${hbar(b.paid)}, net ${hbar(b.net)}`).join("; ") || "no buyers yet"}. Next price ${hbar(r.currentPrice)} HBAR.`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><line class="axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}</svg>`;
+}
+
+function reportCard(r) {
+  const risk = r.risk ? `<span class="risk risk-${esc(r.risk.toLowerCase())}">${esc(r.risk)} risk${r.score != null ? ` · ${esc(r.score)}` : ""}</span>` : `<span class="risk">risk —</span>`;
+  const status = r.expired ? `<span class="pill pill-muted">expired</span>`
+    : `<span class="pill">now <b>${hbar(r.currentPrice)} HBAR</b> for buyer #${r.nextPurchase}</span>`;
+  const rows = r.buyers.map((b) => `<tr>
+      <td class="num">#${b.number}</td><td>${who(b.buyer)}</td>
+      <td class="num">${hbar(b.paid)}</td>
+      <td class="num green">${b.rebates > 0n ? `+${hbar(b.rebates)}` : "0"}</td>
+      <td class="num strong">${hbar(b.net)}</td><td>${txLink(b.tx)}</td></tr>`).join("");
+  return `<article class="report">
+    <header class="report-head">
+      <div class="report-title">${icon("file")}<h3>${esc(r.symbol ?? "Unknown token")}</h3><span class="muted">report #${esc(r.reportId)}</span>${risk}</div>
+      <div class="report-meta">${status}${txLink(r.tx, "published")}</div>
+    </header>
+    <p class="muted small">by ${who(r.researcher)} · researcher earned <b class="gold">${hbar(r.researcherRevenue)} HBAR</b></p>
+    ${priceChart(r)}
+    <ul class="legend" aria-hidden="true"><li><i class="sw sw-net"></i>Net cost</li><li><i class="sw sw-reb"></i>Rebated back</li><li><i class="sw sw-sched"></i>Scheduled price</li></ul>
+    ${r.buyers.length ? `<div class="table-wrap"><table>
+      <thead><tr><th scope="col">#</th><th scope="col">Buyer agent</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Rebates</th><th scope="col" class="num">Net cost</th><th scope="col"><span class="sr">Transaction</span></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>` : `<p class="empty-inline">No buyers yet — the first agent pays ${hbar(r.currentPrice)} HBAR.</p>`}
+  </article>`;
+}
+
+function renderReports(reports) {
+  render("reports", [reports, [...ensByAddress]], () => (reports.length ? reports.map(reportCard).join("")
+    : empty("file", "No reports published yet", "The researcher agent analyses EXM and SAFE, then publishes signed reports here.")));
+}
+
+const empty = (ic, title, text) => `<div class="empty">${icon(ic, "i i-lg")}<p class="empty-t">${title}</p><p class="muted">${text}</p></div>`;
+
+function guardrailGrid(failed = []) {
+  const bad = new Set(failed);
+  return `<ul class="guards" aria-label="${GUARDRAILS.length - bad.size} of ${GUARDRAILS.length} guardrails passed">${GUARDRAILS.map((g) =>
+    `<li class="${bad.has(g) ? "fail" : "pass"}" title="${g}">${icon(bad.has(g) ? "x" : "check", "i i-xs")}<span>${g}</span></li>`).join("")}</ul>`;
+}
+
+function feedItem(h, isNew) {
+  const b = h.body;
+  const sig = h.verified ? `<span class="sig ok" title="Signature matches the agent wallet">${icon("shield", "i i-xs")}signed</span>`
+    : `<span class="sig bad" title="Signature does not match — anyone can post to this topic">unverified</span>`;
+  let kind = "", title = "", body = "";
+  if (b.type === "REPORT_PUBLISHED") {
+    kind = "pub"; title = `${who(b.agent)} published a <b>${esc(b.symbol)}</b> report · <span class="risk risk-${esc(String(b.risk).toLowerCase())}">${esc(b.risk)}</span>`;
+    body = `<p class="muted small">report #${esc(b.reportId)} · risk score ${esc(b.score)} ${txLink(b.tx)}</p>`;
+  } else if (b.type === "DECISION") {
+    const swap = b.action === "SWAP";
+    kind = swap ? "swap" : "refuse";
+    title = `${who(b.agent)} decided <span class="act act-${swap ? "swap" : "refuse"}">${esc(b.action)}</span> on <b>${esc(b.symbol)}</b>`;
+    body = `<p class="reason">“${esc(b.reason)}”</p>
+      <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)}${b.conf != null ? ` (${Math.round(Number(b.conf) * 100)}% conf.)` : ""} · ${esc(b.risk)} risk · ${esc(b.size)} HBAR</p>
+      ${guardrailGrid(Array.isArray(b.failed) ? b.failed : [])}`;
+  } else if (b.type === "OUTCOME") {
+    const ok = b.status === "EXECUTED";
+    kind = ok ? "swap" : "refuse";
+    title = ok ? `${who(b.agent)} <span class="act act-swap">executed</span> the swap into <b>${esc(b.symbol)}</b>`
+      : `${who(b.agent)} <span class="act act-refuse">refused</span> to trade <b>${esc(b.symbol)}</b>`;
+    body = `<p class="muted small">${ok ? txLink(b.tx, "swap transaction") : `blocked by: ${esc((b.failed ?? []).join(", ") || "—")}`}</p>`;
+  } else {
+    kind = "other"; title = esc(b.type);
+  }
+  const ic = { pub: "file", swap: "swap", refuse: "x", other: "scroll" }[kind];
+  return `<li class="ev ev-${kind}${isNew ? " is-new" : ""}">
+    <span class="ev-icon">${icon(ic)}</span>
+    <div class="ev-main"><p class="ev-title">${title}</p>${body}</div>
+    <div class="ev-side"><time datetime="${h.at.toISOString()}">${timeAgo(h.at)}</time>${sig}<span class="seq">#${h.sequence}</span></div></li>`;
+}
+
+let seenSeq = null; // first render shows everything without the "new" flash
+function renderFeed(hcs) {
+  const prev = seenSeq;
+  seenSeq = new Set(hcs.map((h) => h.sequence));
+  render("feed", [hcs, [...ensByAddress], Math.floor(Date.now() / 60000)], () => (hcs.length
+    ? hcs.map((h) => feedItem(h, prev && !prev.has(h.sequence))).join("")
+    : `<li>${empty("scroll", "No agent activity yet", "Decisions appear here the moment an agent writes them to Hedera Consensus Service.")}</li>`));
+  return prev ? hcs.filter((h) => !prev.has(h.sequence)).length : 0;
+}
+
+function renderPipeline(hcs) {
+  const last = hcs.find((h) => h.body.type === "DECISION" && h.verified);
+  const failed = new Set(last?.body.failed ?? []);
+  const steps = [
+    ["search", "ENS discovery", "find researcher"],
+    ["cart", "Buy report", "falling price"],
+    ["shield", "Verify", "hash + signature"],
+    ["cpu", "LLM proposes", "SWAP or REFUSE"],
+    ["checks", "10 guardrails", "can veto"],
+    ["scroll", "HCS audit", "before acting"],
+    ["swap", last?.body.action === "REFUSE" ? "Refuse" : "Swap", "on Hedera"],
+  ];
+  const state = (i) => !last ? "" : (i === 4 && failed.size) || (i === 6 && last.body.action === "REFUSE") ? "bad" : "ok";
+  render("steps", [last?.sequence, last?.body.action], () => steps.map(([ic, t, s], i) =>
+    `<li class="step ${state(i)}" style="--i:${i}"><span class="step-icon">${icon(ic)}</span><span class="step-t">${t}</span><span class="step-s">${s}</span></li>`).join(""));
+  $("pipe-latest").innerHTML = last
+    ? `Latest: ${who(last.body.agent)} → <span class="act act-${last.body.action === "SWAP" ? "swap" : "refuse"}">${esc(last.body.action)}</span> ${esc(last.body.symbol)} · ${timeAgo(last.at)}`
+    : "No decisions yet";
+}
+
+function agentCard(p) {
+  if (p.missing || p.error) {
+    return `<article class="agent agent-missing"><div class="agent-top">${icon("bot")}<h3>${esc(p.name)}</h3></div>
+      <p class="muted small">${p.missing ? "Not registered yet on Sepolia" : `Lookup failed: ${esc(p.error)}`}</p></article>`;
+  }
+  const row = (k, v, link) => (v ? `<div><dt>${k}</dt><dd>${link ? `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>` : `<span class="mono">${esc(v)}</span>`}</dd></div>` : "");
+  const safeUrl = /^https?:\/\//.test(p.url ?? "") ? p.url : null;
+  return `<article class="agent ${p.role === "researcher" ? "agent-researcher" : ""}">
+    <div class="agent-top">${icon(p.role === "researcher" ? "file" : "bot")}<h3>${esc(p.name)}</h3><span class="role">${esc(p.role ?? "agent")}</span></div>
+    ${p.description ? `<p class="muted small">${esc(p.description)}</p>` : ""}
+    <dl>${row("address", p.address)}${row("hedera", p.hederaEvm)}${row("endpoint", safeUrl, true)}${row("marketplace", p.marketplace)}</dl>
+    <a class="ens-link" href="https://sepolia.app.ens.domains/${esc(p.name)}" target="_blank" rel="noopener">View on ENS ${icon("ext", "i i-xs")}</a>
+  </article>`;
+}
+
+function renderAgents(profiles) {
+  ensByAddress = new Map();
+  for (const p of profiles) for (const a of [p.address, p.hederaEvm]) if (a) ensByAddress.set(a.toLowerCase(), p.name);
+  render("agents", profiles, () => profiles.map(agentCard).join(""));
+}
+
+// ------------------------------------------------------------------ loop
+const fail = (id, what, e) => {
+  if (!lastKey[id]) $(id).innerHTML = `<p class="error" role="alert">Couldn't load ${what}: ${esc(e.message)}. Retrying…</p>`;
+};
 
 async function refresh() {
-  await Promise.allSettled([loadEconomics(), loadFeed(), loadAgents()]);
+  const evP = fetchEvents(), hcsP = fetchHcs(), agP = fetchAgents();
+  await agP.then(renderAgents, (e) => fail("agents", "ENS profiles", e)); // first, so names label everything else
+  const [ev, hcs] = await Promise.allSettled([evP, hcsP]);
+  const msgs = hcs.status === "fulfilled" ? hcs.value : [];
+  if (ev.status === "fulfilled") {
+    const reports = buildReports(ev.value, msgs.filter((h) => h.verified), Math.floor(Date.now() / 1000));
+    renderEconomics(reports);
+    renderReports(reports);
+  } else fail("reports", "marketplace events", ev.reason);
+  let fresh = 0;
+  if (hcs.status === "fulfilled") { fresh = renderFeed(msgs); renderPipeline(msgs); } else fail("feed", "the HCS feed", hcs.reason);
+  const ok = ev.status === "fulfilled" && hcs.status === "fulfilled";
+  document.body.classList.toggle("is-stale", !ok);
+  $("status").textContent = ok ? `Live · updated ${new Date().toLocaleTimeString()}${fresh ? ` · ${fresh} new event${fresh > 1 ? "s" : ""}` : ""}` : "Reconnecting…";
 }
-refresh();
-setInterval(refresh, 10_000); // live updates during the demo
+
+if (!cfg?.marketplace || /^0x0{40}$/.test(cfg.marketplace)) {
+  $("status").textContent = "config.js missing — run the deploy scripts";
+} else {
+  $("link-contract").href = `https://hashscan.io/testnet/contract/${cfg.marketplace}`;
+  $("link-topic").href = `https://hashscan.io/testnet/topic/${cfg.hcsTopic}`;
+  const loop = async () => { try { await refresh(); } finally { setTimeout(loop, REFRESH_MS); } };
+  loop();
+}

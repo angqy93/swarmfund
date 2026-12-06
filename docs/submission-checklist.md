@@ -20,10 +20,12 @@
 - [ ] No secrets committed (`git log -p | grep -i "private"` before submitting)
 
 ## Links to paste into the submission
-- Repo: 
-- Live demo: 
-- Video: 
-- Marketplace on HashScan: 
-- Alpha's swap tx: 
-- HCS topic: 
-- ENS names: 
+- Repo: https://github.com/angqy93/swarmfund
+- Live demo: _(pending C3 — team deploys to the agreed domain)_
+- Video: _(pending C6)_
+- Marketplace on HashScan: https://hashscan.io/testnet/contract/0x6fB09aC2DfE3613b4c103D65937E2f33cda167DF
+- Alpha's swap tx: _(pending B4 — copy from the dashboard feed's "swap transaction" link)_
+- HCS topic: https://hashscan.io/testnet/topic/0.0.11755238
+- ENS names: _(pending B1 — `researcher.` / `alpha.` / `beta.` / `gamma.<name>.eth` on https://sepolia.app.ens.domains)_
+- Demo tokens & pools: EXM https://hashscan.io/testnet/contract/0x070686fdb12d00F98E87c531cc6EF57ef8479631 · SAFE https://hashscan.io/testnet/contract/0x166e2AC0FDDf464Ad379B2F520a4b84638f3d1aC
+- Agent wallets: researcher https://hashscan.io/testnet/account/0x1D09fDAB90eF632a2AC9e013BD6B22F58aB1dEB4 · alpha https://hashscan.io/testnet/account/0x963ec5702713bca65A5cA50D4395d3C29B304cD9 · beta https://hashscan.io/testnet/account/0xeEECE05252378e35417E759E1f6A293aF12AA7Ee · gamma https://hashscan.io/testnet/account/0x41424B853A704f7bDBc66408f2605Cd4B0242549
