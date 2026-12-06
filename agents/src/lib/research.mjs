@@ -24,6 +24,8 @@ async function holderBalances(tokenAddress, sinceTimestamp) {
     }
     url = j.links?.next ? `${MIRROR_URL}${j.links.next}` : null;
   }
+  // Fail closed: partial history could understate holder concentration and make a risky token look safe.
+  if (url) throw new Error(`token ${tokenAddress}: more than ${pages - 1} pages of logs — refusing to score partial history`);
   return balances;
 }
 
