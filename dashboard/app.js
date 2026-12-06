@@ -125,10 +125,22 @@ async function fetchEvents() {
   return out;
 }
 
+// The whole topic, read once and then only what's new: report labels (REPORT_PUBLISHED) must not fall out of a
+// "newest 100" window as agents keep writing decisions, or older reports lose their token name.
+const hcsCache = new Map(); // sequence → decoded entry
+let hcsLastSeq = 0;
 async function fetchHcs() {
-  // shortcut: newest 100 messages only; enough for a demo run, page with links.next if the topic grows.
-  const j = await mirror(`/api/v1/topics/${cfg.hcsTopic}/messages?order=desc&limit=100`);
-  return (j.messages ?? []).map(decodeHcsMessage).filter(Boolean).map((h) => ({ ...h, verified: verifySig(h) }));
+  let path = `/api/v1/topics/${cfg.hcsTopic}/messages?order=asc&limit=100${hcsLastSeq ? `&sequencenumber=gt:${hcsLastSeq}` : ""}`;
+  for (let page = 0; path && page < 30; page++) {
+    const j = await mirror(path);
+    for (const m of j.messages ?? []) {
+      hcsLastSeq = Math.max(hcsLastSeq, Number(m.sequence_number));
+      const h = decodeHcsMessage(m);
+      if (h) hcsCache.set(h.sequence, { ...h, verified: verifySig(h) });
+    }
+    path = j.links?.next ?? null;
+  }
+  return [...hcsCache.values()].sort((a, b) => b.sequence - a.sequence); // newest first, as before
 }
 
 // The topic has no submit key: anyone can post. Only trust entries signed by the wallet they name.
@@ -586,7 +598,7 @@ async function refresh() {
     window.dispatchEvent(new CustomEvent("sf:data", { detail: { reports, hcs: msgs, ensByAddress, base: demo.base } }));
   } else fail("reports", "marketplace events", ev.reason);
   let fresh = 0;
-  if (hcs.status === "fulfilled") { fresh = renderFeed(msgs); renderPipeline(msgs); } else fail("feed", "the HCS feed", hcs.reason);
+  if (hcs.status === "fulfilled") { fresh = renderFeed(msgs.slice(0, 60)); renderPipeline(msgs); } else fail("feed", "the HCS feed", hcs.reason);
   const ok = ev.status === "fulfilled" && hcs.status === "fulfilled";
   document.body.classList.toggle("is-stale", !ok);
   $("status").textContent = ok ? `Live, updated ${new Date().toLocaleTimeString()}${fresh ? `, ${fresh} new event${fresh > 1 ? "s" : ""}` : ""}` : "Reconnecting…";

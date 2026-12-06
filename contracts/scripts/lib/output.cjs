@@ -17,8 +17,19 @@ function writeDeployment(dep) {
   console.log(`wrote shared/deployments/hedera-testnet.json + dashboard/config.js`);
 }
 
+/** ENS_PARENT_NAME as the agents see it: .env.agents (team-shared) wins over a placeholder left in .env. */
+function ensParent() {
+  const file = path.join(ROOT, ".env.agents");
+  if (fs.existsSync(file)) {
+    const v = require("dotenv").parse(fs.readFileSync(file)).ENS_PARENT_NAME;
+    if (v) return v;
+  }
+  const v = process.env.ENS_PARENT_NAME;
+  return v && !/yourteam/.test(v) ? v : null;
+}
+
 function writeDashboardConfig(dep) {
-  const parent = process.env.ENS_PARENT_NAME;
+  const parent = ensParent();
   const ensNames = parent ? ["researcher", "alpha", "beta", "gamma"].map((l) => `${l}.${parent}`) : [];
   const cfg = {
     hederaRpc: process.env.HEDERA_RPC_URL || "https://testnet.hashio.io/api",
