@@ -61,14 +61,14 @@ em { font-style: normal; }
 .logo { width: 36px; height: 36px; color: var(--gold); fill: var(--gold); }
 .brand h1 { font: 700 21px/1.1 var(--display); letter-spacing: -.01em; }
 .tagline { font-size: 13px; color: var(--muted); }
-.chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chips { display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
 .chip {
   font-size: 13px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 999px; color: var(--muted); text-decoration: none;
   transition: color .2s var(--ease), border-color .2s var(--ease);
 }
 a.chip:hover { color: var(--fg); border-color: var(--gold); }
-.chip-ens { color: var(--gold); border-color: rgba(245, 181, 68, .4); }
-.live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-family: var(--mono); color: var(--green); padding-left: 6px; }
+.chip-ens { color: var(--gold); }
+.live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--green); }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(52, 211, 153, .6); animation: ping 2s infinite; }
 .is-stale .live { color: var(--gold); }
 .is-stale .dot { background: var(--gold); animation: none; }
@@ -90,7 +90,7 @@ main { padding: 28px clamp(16px, 3vw, 40px) 16px; max-width: 1600px; margin: 0 a
 .kpi::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--border-strong); }
 .kpi-gold::before { background: var(--gold); }
 .kpi-green::before { background: var(--green); }
-.kpi h3 { font-size: 13px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.kpi h3 { font-size: 14px; font-weight: 500; color: var(--muted); }
 .kpi-v { margin-top: 6px; font: 700 clamp(30px, 2.8vw, 42px)/1.1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .kpi-v small { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
 .kpi-gold .kpi-v { color: var(--gold); }
@@ -102,7 +102,7 @@ main { padding: 28px clamp(16px, 3vw, 40px) 16px; max-width: 1600px; margin: 0 a
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .card-head h2, .pipe-head h2 { font: 600 19px/1.2 var(--display); display: flex; align-items: center; gap: 10px; }
 .hint { font-size: 13px; color: var(--muted); }
-.badge { font: 600 11px var(--mono); letter-spacing: .08em; padding: 3px 8px; border-radius: 6px; background: var(--gold-soft); color: var(--gold); }
+.badge { font: 600 12px var(--font); padding: 3px 8px; border-radius: 6px; background: var(--gold-soft); color: var(--gold); }
 .badge-ens { background: var(--violet-soft); color: var(--violet); }
 .grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr); gap: 24px; align-items: start; }
 
@@ -263,7 +263,6 @@ tbody tr:hover { background: rgba(255, 255, 255, .03); }
 .howto-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .howto-steps li { display: flex; gap: 10px; align-items: flex-start; }
 .howto-steps b { font-size: 14px; }
-.howto-steps .n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--mono); color: #111; background: var(--gold); }
 .howto-cta { justify-self: end; white-space: nowrap; font-weight: 600; text-decoration: none; color: #111; background: var(--gold); padding: 10px 16px; border-radius: 10px; transition: filter .2s var(--ease); }
 .howto-cta:hover { filter: brightness(1.08); }
 @media (max-width: 1100px) {
@@ -278,7 +277,7 @@ tbody tr:hover { background: rgba(255, 255, 255, .03); }
 .tryit { display: grid; gap: 16px; border-color: rgba(245, 181, 68, .35); }
 .tryit-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
 .tryit h2 { font-size: 18px; margin-bottom: 4px; }
-.tryit-status { font-family: var(--mono); }
+.tryit-status { font-size: 14px; }
 .tryit-controls { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
 .seg { border: 0; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
 .seg legend { font-size: 12px; color: var(--muted); margin-bottom: 6px; padding: 0; }
@@ -317,3 +316,19 @@ tbody tr:hover { background: rgba(255, 255, 255, .03); }
 .hive-cap { margin-top: 6px; font-size: 13px; color: var(--muted); text-align: center; }
 .hive-cap b { color: var(--gold); }
 @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hive { min-height: 0; } }
+
+/* ---------------------------------------------------------------- calmer, hand-set details (less "template") */
+.chip { border: 0; border-radius: 0; padding: 4px 0; border-bottom: 1px solid transparent; }
+a.chip:hover { border-color: var(--gold); }
+.hero-title em { font-weight: 700; color: inherit; border-bottom: 3px solid var(--gold); }
+/* KPIs: an open row divided by rules, not four boxed cards */
+.kpi { background: none; border: 0; border-left: 1px solid var(--border-strong); border-radius: 0; padding: 4px 22px; }
+.kpi::before { display: none; }
+/* "What you're watching" reads as editorial text, not another card */
+.howto.card { background: none; border: 0; border-top: 1px solid var(--border-strong); border-radius: 0; padding: 26px 0 6px; }
+.howto-steps li { border-left: 2px solid var(--gold); padding-left: 12px; }
+.hive .cell-later { fill: none; stroke: var(--border-strong); stroke-dasharray: 3 6; }
+.hive .drop { opacity: .9; }
+/* keep the hive beside the headline down to tablet width; when stacked, don't let it fill the screen */
+@media (max-width: 1100px) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 820px) { .hero { grid-template-columns: 1fr; } .hive { max-width: 440px; width: 100%; margin: 0 auto; } }

@@ -172,8 +172,8 @@ function renderEconomics(reports) {
   const f = e.firstBuyer;
   const line = !reports.length ? "Waiting for the researcher agent to publish…"
     : !f ? "Reports are live. Waiting for the first agent to buy…"
-    : f.paid === f.net ? `First buyer paid <em class="gold">${fmt(hbarNum(f.paid))} HBAR</em>. Every new buyer now pays them back.`
-    : `First buyer paid ${fmt(hbarNum(f.paid))} HBAR — net cost now <em class="green">${fmt(hbarNum(f.net))} HBAR</em>, <em class="green">${f.savedPct}% saved</em>.`;
+    : f.paid === f.net ? `First buyer paid <em>${fmt(hbarNum(f.paid))} HBAR</em>. Every new buyer now pays them back.`
+    : `First buyer paid ${fmt(hbarNum(f.paid))} HBAR — net cost now <em>${fmt(hbarNum(f.net))} HBAR</em>, ${f.savedPct}% saved.`;
   render("hero-line", line, () => line);
 }
 
@@ -185,46 +185,57 @@ const hexPath = (cx, cy, r = 42) => `M${[0, 1, 2, 3, 4, 5].map((k) => {
   const a = (Math.PI / 180) * (60 * k - 90);
   return `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`;
 }).join("L")}Z`;
-const shortName = (addr) => {
+// ENS name if ENS confirms it; agents launched from the "Run an agent" button have none, so they are guests.
+const hiveName = (addr) => {
   const n = addr && ensByAddress.get(addr.toLowerCase());
-  return n ? n.split(".")[0].slice(0, 10) : addr ? addr.slice(0, 6) : "—"; // must fit inside a cell
+  return n ? n.split(".")[0].slice(0, 10) : "guest";
 };
 
 function renderHive(reports) {
   const r = reports.reduce((best, x) => (!best || x.buyers.length >= best.buyers.length ? x : best), null);
   render("hive", [r, [...ensByAddress]], () => {
     if (!r || !r.buyers.length) return `<p class="hive-cap">The hive appears when the first agent buys research.</p>`;
-    const W = 520, H = 350, cx = W / 2, cy = 152;
+    const W = 520, cx = W / 2, cy = 152;
     const at = ([ring, deg]) => [cx + ring * HIVE_D * Math.cos((deg * Math.PI) / 180), cy - ring * HIVE_D * Math.sin((deg * Math.PI) / 180)];
-    let cells = `<path class="cell cell-res" d="${hexPath(cx, cy)}"/>
-      <text class="t-res" x="${cx}" y="${cy - 4}">researcher</text>
+    // Shapes first, then the moving drops, then the text, so drops pass *under* the numbers.
+    let shapes = `<path class="cell cell-res" d="${hexPath(cx, cy)}"/>`;
+    let texts = `<text class="t-res" x="${cx}" y="${cy - 4}">researcher</text>
       <text class="t-res" x="${cx}" y="${cy + 14}">+${fmt(hbarNum(r.researcherRevenue))}</text>`;
-    HIVE_SLOTS.forEach((slot, i) => {
+    const shown = Math.min(HIVE_SLOTS.length, r.buyers.length + (r.expired ? 0 : 2)); // buyers + the next two prices
+    HIVE_SLOTS.slice(0, shown).forEach((slot, i) => {
       const [x, y] = at(slot), n = i + 1, b = r.buyers[i];
       if (b) {
-        cells += `<path class="cell ${n === 1 ? "cell-first" : "cell-bought"}" d="${hexPath(x, y)}"><title>${esc(b.buyer)}: paid ${hbar(b.paid)}, rebates ${hbar(b.rebates)}, net ${hbar(b.net)} HBAR</title></path>
-          <text class="t-name" x="${x}" y="${y - 6}">${esc(shortName(b.buyer))}</text>
+        const name = hiveName(b.buyer);
+        shapes += `<path class="cell ${n === 1 ? "cell-first" : "cell-bought"}" d="${hexPath(x, y)}"><title>${esc(name)} (${esc(b.buyer)}): paid ${hbar(b.paid)}, got back ${hbar(b.rebates)}, net ${hbar(b.net)} HBAR</title></path>`;
+        texts += `<text class="t-name" x="${x}" y="${y - 6}">${esc(name)}</text>
           <text class="t-val" x="${x}" y="${y + 14}">${fmt(hbarNum(b.net))}</text>`;
       } else {
-        const next = n === r.buyers.length + 1 && !r.expired;
-        cells += `<path class="cell ${next ? "cell-next" : ""}" d="${hexPath(x, y)}"/>
-          <text class="t-sched" x="${x}" y="${y - 6}">${next ? "next" : `#${n}`}</text>
+        const next = n === r.buyers.length + 1;
+        shapes += `<path class="cell ${next ? "cell-next" : "cell-later"}" d="${hexPath(x, y)}"/>`;
+        texts += `<text class="t-sched" x="${x}" y="${y - 6}">${next ? "next" : "then"}</text>
           <text class="t-sched" x="${x}" y="${y + 14}">${fmt(hbarNum(priceAt(r.p0, r.pMin, r.step, n)))}</text>`;
       }
     });
-    // Honey drops: newest buyer → every earlier buyer it rebated, and → the researcher.
+    // Honey drops: from the newest buyer's edge to the edge of each earlier buyer it rebated, and to the researcher.
     let drops = "";
     if (!reduceMotion) {
       const last = Math.min(r.buyers.length, HIVE_SLOTS.length) - 1;
       const [fx, fy] = at(HIVE_SLOTS[last]);
       const targets = r.buyers.slice(0, last).map((b, i) => (b.rebates > 0n ? at(HIVE_SLOTS[i]) : null)).filter(Boolean);
       targets.push([cx, cy]);
-      drops = targets.map(([tx, ty], i) => `<circle class="drop" r="5"><animateMotion dur="2.2s" begin="${(i * 0.35).toFixed(2)}s" repeatCount="indefinite" path="M${fx.toFixed(1)} ${fy.toFixed(1)} L${tx.toFixed(1)} ${ty.toFixed(1)}"/></circle>`).join("");
+      drops = targets.map(([tx, ty], i) => {
+        const d = Math.hypot(tx - fx, ty - fy) || 1, ux = (tx - fx) / d, uy = (ty - fy) / d, k = 30;
+        const path = `M${(fx + ux * k).toFixed(1)} ${(fy + uy * k).toFixed(1)} L${(tx - ux * k).toFixed(1)} ${(ty - uy * k).toFixed(1)}`;
+        return `<circle class="drop" r="4"><animateMotion dur="1.8s" begin="${(i * 0.45).toFixed(2)}s" repeatCount="indefinite" path="${path}"/></circle>`;
+      }).join("");
     }
+    // Crop the frame to the rows actually drawn, so a young hive doesn't float in empty space.
+    const ys = [cy, ...HIVE_SLOTS.slice(0, shown).map((sl) => at(sl)[1])];
+    const top = Math.min(...ys) - 50, height = Math.max(...ys) + 50 - top;
     const back = r.buyers.reduce((s, b) => s + b.rebates, 0n);
     const label = `${r.symbol ?? "Report"} report #${r.reportId}: ${r.buyers.length} buyers, ${hbar(back)} HBAR paid back to earlier buyers, researcher earned ${hbar(r.researcherRevenue)} HBAR`;
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${cells}${drops}</svg>
-      <figcaption class="hive-cap"><b>${esc(r.symbol ?? "Report")} #${esc(r.reportId)}</b> · ${r.buyers.length} agent${r.buyers.length === 1 ? "" : "s"} share it · <b>${hbar(back)} HBAR</b> paid back to earlier buyers · numbers = what each agent really paid</figcaption>`;
+    return `<svg viewBox="0 ${top.toFixed(0)} ${W} ${height.toFixed(0)}" role="img" aria-label="${esc(label)}">${shapes}${drops}${texts}</svg>
+      <figcaption class="hive-cap"><b>${esc(r.symbol ?? "Report")} report #${esc(r.reportId)}</b>: ${r.buyers.length} agent${r.buyers.length === 1 ? "" : "s"} share it, and ${hbar(back)} HBAR has gone back to earlier buyers. Each cell shows what that agent really paid.</figcaption>`;
   });
 }
 
