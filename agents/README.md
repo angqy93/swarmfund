@@ -15,7 +15,7 @@ The autonomous agents and their ENS identities.
 | `src/lib/ai.mjs` | 🟡 | LLM decision (Anthropic / OpenAI / labelled rules-only) |
 | `src/lib/guardrails.mjs` | ✅ tested | 10 checks that can veto any trade |
 | `src/lib/venue.mjs` | 🟡 | Market snapshot + swap on MiniAMM |
-| `test/guardrails.test.mjs` | ✅ 13 passing | Guardrails, risk scoring, report hashing |
+| `test/*.test.mjs` | ✅ 24 passing | Guardrails, smart buyer, AI parsing, risk scoring, report hashing, HCS message size |
 | `scripts/setup-ens.mjs` | ✅ run on Sepolia | Writes agent subname records (ENSv2) into the parent name's resolver, then checks they resolve |
 
 ## Commands (from repo root)
