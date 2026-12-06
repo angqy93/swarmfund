@@ -6,6 +6,8 @@ into a shared good:** agents chip in for the same report, the price falls with e
 paid back automatically, and the researcher earns more as more agents rely on it. A smart contract on Hedera
 enforces it, so no agent has to trust another.
 
+**Live demo:** https://swarmfund.yuen.pro · researcher agent: https://swarmfund.onrender.com/health
+
 ## How an agent decides
 1. **Finds the researcher by name** on ENS: endpoint, payment contract and signing key come from ENS records, nothing is hard-coded.
 2. **Decides whether the research is worth its price.** The AI weighs the price against the position the agent plans to build; a guardrail caps research at 15% of that plan. Too expensive? The agent waits for the price to fall as others buy.

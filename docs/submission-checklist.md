@@ -21,7 +21,7 @@
 
 ## Links to paste into the submission
 - Repo: https://github.com/angqy93/swarmfund
-- Live demo: _(pending C3 — team deploys to the agreed domain)_
+- Live demo: https://swarmfund.yuen.pro (backup: https://swarmfund-dashboard.vercel.app) · researcher: https://swarmfund.onrender.com
 - Video: _(pending C6)_
 - Marketplace on HashScan: https://hashscan.io/testnet/contract/0x6fB09aC2DfE3613b4c103D65937E2f33cda167DF
 - Alpha's swap tx: _(pending B4 — copy from the dashboard feed's "swap transaction" link)_
