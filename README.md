@@ -1,12 +1,17 @@
-# SwarmFund — Research once. Pay together.
+# SwarmFund — swarm-funded safety research for AI agents
 
-Autonomous trading agents keep paying to research the same tokens. **SwarmFund** lets them share the cost
-without trusting each other: every new buyer of a report pays less, earlier buyers get automatic rebates,
-and the researcher earns more as adoption grows — all enforced by a smart contract on Hedera.
+AI trading agents are starting to move real money, and each one faces scam tokens alone. Good safety research
+is too expensive for a single agent, and the people who do it barely get paid. **SwarmFund turns that research
+into a shared good:** agents chip in for the same report, the price falls with every buyer, earlier buyers are
+paid back automatically, and the researcher earns more as more agents rely on it. A smart contract on Hedera
+enforces it, so no agent has to trust another.
 
-Trading agents discover researchers through **ENS**, buy reports on **Hedera**, verify them, and an LLM plus
-deterministic guardrails decides whether to execute a real testnet swap. Every decision is logged to
-**Hedera Consensus Service** before anything happens.
+## How an agent decides
+1. **Finds the researcher by name** on ENS: endpoint, payment contract and signing key come from ENS records, nothing is hard-coded.
+2. **Decides whether the research is worth its price.** The AI weighs the price against the position the agent plans to build; a guardrail caps research at 15% of that plan. Too expensive? The agent waits for the price to fall as others buy.
+3. **Buys and verifies the report**: its fingerprint must match the one on Hedera and it must be signed by the researcher.
+4. **Decides whether to trade.** The AI proposes SWAP or REFUSE and cites real figures; 10 deterministic guardrails can veto it.
+5. **Logs every decision to Hedera Consensus Service before acting**, including "skip" and "refuse", then swaps or stops.
 
 > Built for ETHGlobal Agentic Markets (Dec 2026). Status and owners: see [`TASKS.md`](TASKS.md).
 > File map: see [`STRUCTURE.md`](STRUCTURE.md).

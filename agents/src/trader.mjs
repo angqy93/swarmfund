@@ -12,8 +12,8 @@ import {
 } from "./lib/config.mjs";
 import { discoverResearcher } from "./lib/ens.mjs";
 import { reportHash } from "./lib/research.mjs";
-import { decide, assertAiConfigured } from "./lib/ai.mjs";
-import { evaluate, DEFAULT_POLICY } from "./lib/guardrails.mjs";
+import { decide, decideResearch, assertAiConfigured } from "./lib/ai.mjs";
+import { evaluate, evaluateResearch, DEFAULT_POLICY } from "./lib/guardrails.mjs";
 import { marketSnapshot, executeSwap } from "./lib/venue.mjs";
 import { submitAudit } from "./lib/hcs.mjs";
 
@@ -29,6 +29,7 @@ const policy = {
   maxRisk: env(`TRADER_${U}_MAX_RISK`, DEFAULT_POLICY.maxRisk),
   tradeSizeHbar: Number(env(`TRADER_${U}_TRADE_HBAR`, DEFAULT_POLICY.tradeSizeHbar)),
   budgetHbar: Number(env(`TRADER_${U}_BUDGET_HBAR`, DEFAULT_POLICY.budgetHbar)),
+  plannedExposureHbar: Number(env(`TRADER_${U}_EXPOSURE_HBAR`, DEFAULT_POLICY.plannedExposureHbar)),
 };
 
 const JOURNAL = path.join(AGENTS_DIR, "data", `journal-${AGENT}.json`);
@@ -62,11 +63,22 @@ async function main() {
   const decisionKey = `${id}:${SYMBOL}`;
   log(AGENT, `report #${id} for ${SYMBOL}: purchase #${listing.nextPurchaseNumber} at ${listing.priceHbar} HBAR`);
 
-  // 3. Buy it (skip if already owned). Budget guardrail applies to research spend too.
+  // 3. Smart buyer: is the report worth its price for my plan? AI proposes, research guardrails decide,
+  //    HCS records it BEFORE any payment. SKIP = pay nothing and wait for the price to fall.
   if (!(await market.hasPurchased(id, wallet.address))) {
     const [price] = await market.quote(id);
     const priceHbar = tinybarToHbar(price);
-    if (journal.spentHbar + priceHbar > policy.budgetHbar) throw new Error(`report costs ${priceHbar} HBAR — over budget`);
+    const rp = await decideResearch({ symbol: SYMBOL, priceHbar, buyerNumber: listing.nextPurchaseNumber, policy, spentHbar: journal.spentHbar });
+    const rv = evaluateResearch({ proposal: rp, priceHbar, policy, spentHbar: journal.spentHbar });
+    const rFailed = rv.checks.filter((c) => !c.pass).map((c) => c.name);
+    log(AGENT, `${rp.model} proposed ${rp.action} on the report: ${rp.reasoning}`);
+    rv.checks.forEach((c) => log(AGENT, `  ${c.pass ? "✓" : "✗"} ${c.name}: ${c.detail}`));
+    const ra = await submitAudit(dep.hcsTopic, wallet, {
+      type: "RESEARCH", ens: myEns, reportId: id, symbol: SYMBOL, price: priceHbar, proposed: rp.action,
+      action: rv.allowed ? "BUY" : "SKIP", model: rp.model, reason: String(rp.reasoning).slice(0, 220), failed: rFailed,
+    });
+    log(AGENT, `research decision recorded on HCS #${ra.sequence}`);
+    if (!rv.allowed) { log(AGENT, `SKIPPED report #${id} at ${priceHbar} HBAR (${rFailed.join(", ")}) — waiting for the price to fall`); return; }
     const tx = await market.buy(id, { value: tinybarToWeibar(price), gasLimit: 800_000 });
     await tx.wait();
     journal.spentHbar += priceHbar; saveJournal();

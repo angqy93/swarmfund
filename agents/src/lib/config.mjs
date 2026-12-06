@@ -71,7 +71,7 @@ export const hashscanContract = (addr) => `https://hashscan.io/testnet/contract/
  * fetch that retries tunnel hiccups: free tunnels answer 408/502 (or drop) a cold request.
  * Real answers from the server (2xx, and 4xx such as 401/402) are returned at once, never retried.
  */
-export async function fetchRetry(url, opts, { tries = 4, waitMs = 2000 } = {}) {
+export async function fetchRetry(url, opts, { tries = 6, waitMs = 2500 } = {}) {
   for (let i = 1; ; i++) {
     try {
       const r = await fetch(url, opts);

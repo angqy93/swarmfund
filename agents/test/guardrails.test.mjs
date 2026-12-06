@@ -1,11 +1,11 @@
 // Unit tests for the deterministic parts of the agents. Run: npm test -w agents
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluate, DEFAULT_POLICY } from "../src/lib/guardrails.mjs";
+import { evaluate, evaluateResearch, DEFAULT_POLICY } from "../src/lib/guardrails.mjs";
 import { scoreRisk, canonical, reportHash, holderBalances } from "../src/lib/research.mjs";
 import { ethers } from "ethers";
 import { fetchRetry } from "../src/lib/config.mjs";
-import { extractJson, decide } from "../src/lib/ai.mjs";
+import { extractJson, decide, decideResearch } from "../src/lib/ai.mjs";
 
 const goodCase = () => ({
   chainId: 296n,
@@ -94,7 +94,7 @@ test("fetchRetry retries tunnel errors but never a real refusal", async () => {
   try {
     assert.deepEqual(await run([408, 502, 200]), { status: 200, calls: 3 });
     assert.deepEqual(await run([402]), { status: 402, calls: 1 });
-    assert.deepEqual(await run([502]), { status: 502, calls: 4 }); // gives up after 4 tries
+    assert.deepEqual(await run([502]), { status: 502, calls: 6 }); // gives up after 6 tries
   } finally { globalThis.fetch = real; }
 });
 
@@ -135,4 +135,50 @@ test("decide: AI gets readable numbers, and falls back to labelled rules when th
     globalThis.fetch = real;
     if (hadKey === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = hadKey;
   }
+});
+
+// Smart buyer. Demo numbers: alpha plans 100 HBAR (cap 15), gamma plans 50 HBAR (cap 7.5).
+const gamma = { ...DEFAULT_POLICY, plannedExposureHbar: 50 };
+const withEnv = async (vars, fn) => {
+  const saved = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
+  for (const [k, v] of Object.entries(vars)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  try { return await fn(); } finally { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
+};
+
+test("research guardrails: buy only when worth it, in budget and proposed", () => {
+  const buy = { action: "BUY" };
+  assert.equal(evaluateResearch({ proposal: buy, priceHbar: 10, policy: DEFAULT_POLICY, spentHbar: 0 }).allowed, true);
+  const tooPricey = evaluateResearch({ proposal: buy, priceHbar: 8, policy: gamma, spentHbar: 0 });
+  assert.equal(tooPricey.allowed, false);
+  assert.deepEqual(tooPricey.checks.filter((c) => !c.pass).map((c) => c.name), ["research-worth-it"]);
+  assert.equal(evaluateResearch({ proposal: buy, priceHbar: 10, policy: DEFAULT_POLICY, spentHbar: 20 }).allowed, false);
+  assert.equal(evaluateResearch({ proposal: { action: "SKIP" }, priceHbar: 4, policy: DEFAULT_POLICY, spentHbar: 0 }).allowed, false);
+});
+
+test("smart buyer (rules): gamma waits at 8 HBAR, buys at 6", async () => {
+  await withEnv({ ANTHROPIC_API_KEY: undefined, OPENAI_API_KEY: undefined, AI_MODE: "rules" }, async () => {
+    const at8 = await decideResearch({ symbol: "SAFE", priceHbar: 8, buyerNumber: 2, policy: gamma, spentHbar: 0 });
+    assert.equal(at8.action, "SKIP");
+    assert.match(at8.reasoning, /8 HBAR is 16% of my 50 HBAR plan/);
+    assert.equal((await decideResearch({ symbol: "SAFE", priceHbar: 6, buyerNumber: 3, policy: gamma, spentHbar: 0 })).action, "BUY");
+  });
+});
+
+test("smart buyer (AI): model sees its plan and the price share; bad action falls back to rules", async () => {
+  const real = globalThis.fetch;
+  await withEnv({ ANTHROPIC_API_KEY: "test-key" }, async () => {
+    try {
+      let sent;
+      globalThis.fetch = async (_u, o) => { sent = JSON.parse(o.body); return { ok: true, json: async () => ({ content: [{ text: '{"action":"SKIP","confidence":0.8,"reasoning":"8 HBAR is 16% of a 50 HBAR plan"}' }] }) }; };
+      const p = await decideResearch({ symbol: "SAFE", priceHbar: 8, buyerNumber: 2, policy: gamma, spentHbar: 0 });
+      assert.equal(p.action, "SKIP");
+      assert.match(sent.system, /BUY"\|"SKIP/);
+      assert.match(sent.messages[0].content, /"priceShareOfPlanPct": 16/);
+
+      globalThis.fetch = async () => ({ ok: true, json: async () => ({ content: [{ text: '{"action":"SWAP"}' }] }) });
+      const f = await decideResearch({ symbol: "SAFE", priceHbar: 6, buyerNumber: 3, policy: gamma, spentHbar: 0 });
+      assert.equal(f.model, "rules-only (AI unavailable)");
+      assert.equal(f.action, "BUY");
+    } finally { globalThis.fetch = real; }
+  });
 });

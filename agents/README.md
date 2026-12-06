@@ -42,7 +42,14 @@ Traders only trade on reports **less than 1 hour old**, so publish fresh ones ri
    If it prints a different URL than `RESEARCHER_PUBLIC_URL` in `.env.agents`, update that line and run `npm run setup:ens`.
 3. **Reset the agents' spending tallies** (each agent stops at 25 HBAR of lifetime spend; these are local notes, not on-chain):
    `Remove-Item agents\data\journal-*.json`
-4. Run the traders and `npm run withdraw -- --key TRADER_ALPHA_KEY` (commands above).
+4. Run the demo in this order (each line is one command from the "Commands" list):
+   - `trader --agent alpha --token SAFE`: buys the SAFE report at 10 (15% cap of its 100 HBAR plan = 15), then **swaps**
+   - `trader --agent gamma --token SAFE`: report now 8 HBAR, gamma plans only 50 HBAR (cap 7.5), so it **skips and waits**
+   - `trader --agent beta --token SAFE`: buys at 8; alpha gets its first rebate
+   - `trader --agent gamma --token SAFE`: price is now 6, under gamma's cap, so it **buys** and swaps; alpha is rebated again
+   - `trader --agent beta --token EXM`: buys the EXM report, HIGH risk, **refuses** to trade
+   - `withdraw --key TRADER_ALPHA_KEY`: alpha collects its rebates
+   `.env.agents` must contain `TRADER_GAMMA_EXPOSURE_HBAR=50` for gamma's skip.
 
 Both windows must stay open while judges use the live demo. Closing the Claude app does not stop them.
 
