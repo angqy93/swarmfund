@@ -232,7 +232,7 @@ function renderMarket() {
       ? `${row.liveCount} live report${row.liveCount > 1 ? "s" : ""}${row.sellers > 1 ? `, ${row.sellers} sellers` : ""}<br><span class="muted small">latest by ${who(row.latest.researcher)}</span>`
       : row.reports.length ? `<span class="muted">expired, ${row.reports.length} old</span>` : `<span class="muted">no report yet</span>`;
     const action = mine ? `<button class="btn btn-sm" data-open="${esc(row.token ?? row.symbol)}">Open</button>`
-      : row.best ? `<button class="btn btn-sm btn-gold" data-buy="${esc(row.best.reportId)}">Buy, ${hbar(row.best.currentPrice)} HBAR</button>`
+      : row.best ? `<button class="btn btn-sm btn-quiet" data-buy="${esc(row.best.reportId)}">Buy for ${hbar(row.best.currentPrice)} HBAR</button>`
       : `<button class="btn btn-sm" data-request="${esc(row.token ?? row.symbol)}">Request report</button>`;
     return `<tr class="mrow" data-open="${esc(row.token ?? row.symbol)}" tabindex="0">
       <td><b>${esc(row.symbol)}</b> <span class="muted">${esc(row.name)}</span><br>

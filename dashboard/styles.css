@@ -28,11 +28,8 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; min-height: 100vh; font: 16px/1.5 var(--font); color: var(--fg); background: var(--bg);
-  /* a warm glow over a faint honeycomb, so the page reads as a hive, not another crypto terminal */
-  background-image:
-    radial-gradient(1100px 620px at 78% -12%, rgba(245, 181, 68, .16), transparent 62%),
-    radial-gradient(800px 500px at -10% 30%, rgba(245, 181, 68, .05), transparent 60%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 66 0 50V18L28 2l28 16v32zM28 97V66' fill='none' stroke='%23f5b544' stroke-opacity='.05' stroke-width='1'/%3E%3C/svg%3E");
+  /* one faint warm light at the top; the page stays plain so the hive and the numbers stand out */
+  background-image: radial-gradient(1000px 520px at 70% -14%, rgba(245, 181, 68, .09), transparent 64%);
   background-attachment: fixed;
 }
 a { color: inherit; }
@@ -67,7 +64,7 @@ em { font-style: normal; }
   transition: color .2s var(--ease), border-color .2s var(--ease);
 }
 a.chip:hover { color: var(--fg); border-color: var(--gold); }
-.chip-ens { color: var(--gold); }
+.chip-ens { color: var(--muted); }
 .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--green); }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(52, 211, 153, .6); animation: ping 2s infinite; }
 .is-stale .live { color: var(--gold); }
@@ -453,3 +450,14 @@ details summary { cursor: pointer; color: var(--muted); }
 /* price chart: "paid X" above the bar, the net cost written inside the gold part */
 .chart .v-paid { font-family: var(--font); fill: var(--muted); }
 .chart .v-net { fill: #1a1206; font-weight: 700; font-size: 13px; }
+
+/* gold is for money and the one main action per screen; repeated row actions stay quiet */
+.btn-quiet { background: none; color: var(--gold); border-color: rgba(245, 181, 68, .45); }
+.btn-quiet:hover:not(:disabled) { background: var(--gold-soft); border-color: var(--gold); }
+.count-note { font: 500 14px var(--font); color: var(--muted); }
+/* feed: routine "published a report" entries shrink to one quiet line, so agent decisions stand out */
+.ev-pub { background: none; border-color: transparent; border-left-color: var(--border-strong); padding: 6px 12px; align-items: center; }
+.ev-pub .ev-icon { width: 24px; height: 24px; background: none; color: var(--muted); }
+.ev-pub .ev-main > :not(.ev-title), .ev-pub .ev-side .seq, .ev-pub .ev-side > :not(time) { display: none; }
+.ev-pub .ev-title { font-size: 14px; color: var(--muted); }
+.ev-pub .ev-title b, .ev-pub .ev-title strong { color: var(--fg); }

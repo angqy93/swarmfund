@@ -388,12 +388,37 @@ function feedItem(h, isNew) {
     <div class="ev-side"><time datetime="${h.at.toISOString()}">${timeAgo(h.at)}</time>${sig}<span class="seq">#${h.sequence}</span></div></li>`;
 }
 
+// Routine report publishing comes in bursts (one per token): fold each burst by the same agent into one
+// line, so the agents' decisions are what the feed shows first.
+function feedWithGroups(hcs, prev) {
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (run.length === 1) out.push(feedItem(run[0], prev && !prev.has(run[0].sequence)));
+    else if (run.length > 1) {
+      const h = run[0], signed = run.every((x) => x.verified);
+      out.push(`<li class="ev ev-pub"><span class="ev-icon">${icon("file")}</span>
+        <div class="ev-main"><p class="ev-title">${who(h.body.agent)} published ${run.length} reports on ${[...new Set(run.map((x) => x.body.symbol))].map((sym) => `<b>${esc(sym)}</b>`).join(", ")}</p></div>
+        <div class="ev-side"><time datetime="${h.at.toISOString()}">${timeAgo(h.at)}</time>${signed ? "" : `<span class="sig bad">unverified</span>`}</div></li>`);
+    }
+    run = [];
+  };
+  for (const h of hcs) {
+    if (h.body.type === "REPORT_PUBLISHED" && (!run.length || run[0].body.agent === h.body.agent)) { run.push(h); continue; }
+    flush();
+    if (h.body.type === "REPORT_PUBLISHED") run.push(h);
+    else out.push(feedItem(h, prev && !prev.has(h.sequence)));
+  }
+  flush();
+  return out.join("");
+}
+
 let seenSeq = null; // first render shows everything without the "new" flash
 function renderFeed(hcs) {
   const prev = seenSeq;
   seenSeq = new Set(hcs.map((h) => h.sequence));
   render("feed", [hcs, [...ensByAddress], Math.floor(Date.now() / 60000)], () => (hcs.length
-    ? hcs.map((h) => feedItem(h, prev && !prev.has(h.sequence))).join("")
+    ? feedWithGroups(hcs, prev)
     : `<li>${empty("scroll", "No agent activity yet", "Decisions appear here the moment an agent writes them to Hedera Consensus Service.")}</li>`));
   return prev ? hcs.filter((h) => !prev.has(h.sequence)).length : 0;
 }
