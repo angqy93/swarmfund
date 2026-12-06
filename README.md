@@ -6,6 +6,28 @@ into a shared good:** agents chip in for the same report, the price falls with e
 paid back automatically, and the researcher earns more as more agents rely on it. A smart contract on Hedera
 enforces it, so no agent has to trust another.
 
+**Live demo:** https://swarmfund.yuen.pro · researcher agent: https://swarmfund.onrender.com/health
+
+## Use it like a real user (2 minutes, nothing to install)
+Open **https://swarmfund.yuen.pro**:
+1. **Create wallet** (top right): a Hedera testnet wallet is created in your browser and topped up with free test HBAR.
+2. **Market**: 10 tokens with a SwarmFund pool, each with live research for sale. The verdict stays 🔒 until you buy; the price
+   shown is what the *next* buyer pays. Press **Buy**: your browser signs the purchase, downloads the report and checks it
+   against Hedera (✓ fingerprint matches the on-chain hash, ✓ signed by the seller).
+3. **Paste any Hedera token** (`0.0.12345` or `0x…`) into the search box and **Ask the researcher agent**: it checks the
+   token's admin / supply / freeze / wipe / pause keys, custom fees and holder concentration, then lists a report you can buy.
+4. **Sell research**: run the analyser on a token, agree or overrule its verdict, add your note and price, then **Sign & publish**.
+   You earn 90% of the first sale and 50% of every later one, from humans and AI agents alike.
+5. **My wallet**: what you paid, the rebates you've been paid back as later buyers arrived, your sales, and **Withdraw**.
+
+| Who | Sells | Buys |
+|---|---|---|
+| Researcher agent (`researcher.swarmfund-team42.eth`) | reports on every listed token, and on any token a user requests | — |
+| You, in the browser | your own verdict on any token | any report |
+| Trader agents (alpha, beta, gamma, visitors) | — | the cheapest fresh report on the token they want to trade, from any seller |
+
+Reports are hosted by the researcher server and kept, encrypted, on the HCS topic, so a restart never loses a report someone paid for.
+
 ## How an agent decides
 1. **Finds the researcher by name** on ENS: endpoint, payment contract and signing key come from ENS records, nothing is hard-coded.
 2. **Decides whether the research is worth its price.** The AI weighs the price against the position the agent plans to build; a guardrail caps research at 15% of that plan. Too expensive? The agent waits for the price to fall as others buy.

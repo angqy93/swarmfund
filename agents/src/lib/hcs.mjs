@@ -78,3 +78,15 @@ export async function readAuditTrail(topicId, limit = 50) {
     ...JSON.parse(Buffer.from(m.message, "base64").toString("utf8")),
   }));
 }
+
+/**
+ * Submit a message someone else already signed (e.g. a website user publishing a report).
+ * The server pays the HCS fee; the caller must have verified the signature first.
+ */
+export async function submitSigned(topicId, body, signature) {
+  const message = JSON.stringify({ v: 1, body, signature });
+  if (Buffer.byteLength(message) > MAX_HCS_BYTES) throw new Error(`HCS message too large (${Buffer.byteLength(message)} bytes)`);
+  const tx = await new TopicMessageSubmitTransaction().setTopicId(topicId).setMessage(message).execute(hederaClient());
+  const receipt = await tx.getReceipt(hederaClient());
+  return { sequence: receipt.topicSequenceNumber.toString(), txId: tx.transactionId.toString() };
+}

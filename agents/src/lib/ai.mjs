@@ -30,6 +30,7 @@ export function extractJson(text, actions = ["SWAP", "REFUSE"]) {
       try { d = JSON.parse(t.slice(start, end + 1)); } catch { /* try the next closing brace */ }
     }
   }
+  if (!d || typeof d !== "object") d = salvage(t); // e.g. reply cut off mid-JSON or an unescaped quote
   if (!d || typeof d !== "object") throw new Error(`model did not return JSON: ${t.slice(0, 200)}`);
   if (!actions.includes(d.action)) throw new Error(`invalid action ${d.action}`);
   const c = Number(d.confidence);
@@ -38,6 +39,15 @@ export function extractJson(text, actions = ["SWAP", "REFUSE"]) {
     confidence: Number.isFinite(c) ? Math.min(1, Math.max(0, c)) : 0,
     reasoning: String(d.reasoning ?? "").trim() || "(no reason given)",
   };
+}
+
+/** Recover the fields from malformed or truncated JSON; null if there is no clear action. */
+function salvage(t) {
+  const action = t.match(/"action"\s*:\s*"([A-Z]+)"/)?.[1];
+  if (!action) return null;
+  const confidence = t.match(/"confidence"\s*:\s*([0-9.]+)/)?.[1];
+  const reasoning = t.match(/"reasoning"\s*:\s*"((?:[^"\\]|\\.)*)/)?.[1];
+  return { action, confidence: confidence ?? 0, reasoning: reasoning ? reasoning.replace(/\\(.)/g, "$1") : "" };
 }
 
 async function anthropic(system, prompt, actions) {
@@ -49,7 +59,7 @@ async function anthropic(system, prompt, actions) {
       "x-api-key": process.env.ANTHROPIC_API_KEY,
       "anthropic-version": "2023-06-01",
     },
-    body: JSON.stringify({ model, max_tokens: 300, system, messages: [{ role: "user", content: prompt }] }),
+    body: JSON.stringify({ model, max_tokens: 800, system, messages: [{ role: "user", content: prompt }] }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!r.ok) throw new Error(`Anthropic API ${r.status}: ${(await r.text()).slice(0, 200)}`);

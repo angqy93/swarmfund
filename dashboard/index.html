@@ -29,6 +29,13 @@
         <p class="tagline">Swarm-funded safety research for AI agents</p>
       </div>
     </div>
+    <nav class="tabs" aria-label="Sections">
+      <a class="tab" href="#market" data-tab="market">Market</a>
+      <a class="tab" href="#sell" data-tab="sell">Sell research</a>
+      <a class="tab" href="#wallet" data-tab="wallet">My wallet</a>
+      <a class="tab" href="#live" data-tab="live">Live agents</a>
+    </nav>
+    <button id="wallet-chip" class="wallet-chip" type="button">Create wallet</button>
     <nav class="chips" aria-label="On-chain sources">
       <a class="chip" id="link-contract" target="_blank" rel="noopener">Marketplace · Hedera testnet</a>
       <a class="chip" id="link-topic" target="_blank" rel="noopener">HCS audit topic</a>
@@ -38,6 +45,88 @@
   </header>
 
   <main id="main">
+    <!-- ============================================================ MARKET -->
+    <section id="tab-market" class="tab-panel" aria-labelledby="market-title" hidden>
+      <div class="market-hero">
+        <div>
+          <p class="eyebrow">Token safety research · Hedera testnet</p>
+          <h2 id="market-title" class="hero-title">Is this token safe? <span class="gold">Buy the research together.</span></h2>
+          <p class="hero-sub">Every report is sold on-chain at a falling price: each new buyer pays less, and earlier buyers get paid back automatically. Humans and AI agents buy from the same market.</p>
+        </div>
+        <form id="market-search" class="search" role="search">
+          <label for="market-q" class="sr">Find a token</label>
+          <input id="market-q" type="text" autocomplete="off" spellcheck="false" placeholder="Search a symbol, or paste any Hedera token: 0.0.12345 or 0x…" />
+          <button type="submit">Find</button>
+        </form>
+      </div>
+      <div id="market-found"></div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Tokens <span id="market-count" class="badge">…</span></h2>
+          <p class="hint">Verdicts stay locked until you buy · price shown is what the next buyer pays</p>
+        </div>
+        <div class="table-wrap"><table class="market">
+          <thead><tr><th scope="col">Token</th><th scope="col">Research</th><th scope="col" class="num">Price now</th><th scope="col" class="num">Buyers</th><th scope="col">Verdict</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
+          <tbody id="market-rows"><tr><td colspan="6"><div class="skeleton"></div></td></tr></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ SELL -->
+    <section id="tab-sell" class="tab-panel" aria-labelledby="sell-title" hidden>
+      <div class="market-hero">
+        <div>
+          <p class="eyebrow">Become a researcher</p>
+          <h2 id="sell-title" class="hero-title">Sell your verdict on a token. <span class="gold">Earn every time someone buys it.</span></h2>
+          <p class="hero-sub">Run the SwarmFund analyser on any Hedera token, add your own verdict and notes, then sign and publish. The contract pays you on every sale: 90% of the first, 50% of each one after.</p>
+        </div>
+      </div>
+      <div class="sell-grid">
+        <form id="sell-form" class="card sell-form">
+          <h3 class="step-h"><span class="n">1</span> Pick a token</h3>
+          <div class="row">
+            <input id="sell-token" list="token-list" type="text" autocomplete="off" spellcheck="false" placeholder="Symbol, 0.0.12345 or 0x…" required />
+            <datalist id="token-list"></datalist>
+            <button id="sell-analyse" type="submit" class="btn">Analyse</button>
+          </div>
+          <p id="sell-msg" class="muted small" role="status"></p>
+          <div id="sell-draft" hidden></div>
+          <div id="sell-publish" hidden>
+            <h3 class="step-h"><span class="n">2</span> Your verdict</h3>
+            <fieldset class="seg" aria-label="Your verdict">
+              <label><input type="radio" name="verdict" value="LOW"><span class="v-low">LOW risk</span></label>
+              <label><input type="radio" name="verdict" value="MEDIUM"><span class="v-medium">MEDIUM</span></label>
+              <label><input type="radio" name="verdict" value="HIGH"><span class="v-high">HIGH</span></label>
+            </fieldset>
+            <label class="field">Analyst note <small class="muted">(optional, buyers see it — max 800 characters)</small>
+              <textarea id="sell-note" maxlength="800" rows="3" placeholder="What you checked, what worries you, what you'd watch next…"></textarea></label>
+            <h3 class="step-h"><span class="n">3</span> Price</h3>
+            <div class="price-grid">
+              <label class="field">First buyer pays <span class="unit"><input id="sell-p0" type="number" min="0.5" step="0.5" value="10"> HBAR</span></label>
+              <label class="field">Drops per buyer <span class="unit"><input id="sell-step" type="number" min="0" step="0.5" value="2"> HBAR</span></label>
+              <label class="field">Never below <span class="unit"><input id="sell-min" type="number" min="0.5" step="0.5" value="4"> HBAR</span></label>
+              <label class="field">Sell for
+                <select id="sell-ttl"><option value="3600">1 hour</option><option value="86400" selected>24 hours</option><option value="604800">7 days</option></select></label>
+            </div>
+            <p id="sell-schedule" class="muted small"></p>
+            <button id="sell-go" type="button" class="btn btn-gold">Sign &amp; publish on Hedera</button>
+            <ol id="sell-steps" class="progress" hidden></ol>
+          </div>
+        </form>
+        <aside class="card">
+          <h3>Your reports for sale</h3>
+          <div id="sell-mine" class="mine-list"><p class="muted small">Create a wallet to start selling.</p></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================================================ WALLET -->
+    <section id="tab-wallet" class="tab-panel" aria-labelledby="wallet-title" hidden>
+      <div id="wallet-body"></div>
+    </section>
+
+    <!-- ============================================================ LIVE AGENTS -->
+    <div id="tab-live" class="tab-panel live-panel" hidden>
     <!-- Hero: the one number that sells the idea + KPI row -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
@@ -82,11 +171,8 @@
         <p id="tryit-status" class="tryit-status muted small">Looking up the researcher on ENS…</p>
       </div>
       <div class="tryit-controls">
-        <fieldset class="seg" aria-label="Token">
-          <legend>Token</legend>
-          <label><input type="radio" name="tok" value="SAFE" checked><span>SAFE <small>clean</small></span></label>
-          <label><input type="radio" name="tok" value="EXM"><span>EXM <small>risky</small></span></label>
-        </fieldset>
+        <label class="field tryit-token">Token
+          <select id="tryit-token"></select></label>
         <fieldset class="seg" aria-label="Planned position">
           <legend>Agent plans to invest</legend>
           <label><input type="radio" name="plan" value="large" checked><span>100 HBAR <small>pays ≤ 15</small></span></label>
@@ -134,12 +220,23 @@
       </div>
       <div id="agents" class="agents"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     </section>
+    </div>
   </main>
+
+  <dialog id="detail" class="detail" aria-labelledby="detail-title">
+    <div class="detail-head">
+      <h2 id="detail-title">Token</h2>
+      <button class="x" type="button" data-close aria-label="Close">×</button>
+    </div>
+    <div id="detail-body"></div>
+  </dialog>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <footer class="footer">
     Every figure on this page is read live from the Hedera mirror node and Sepolia ENS — nothing is mocked. Refreshes every 10 seconds.
   </footer>
 
   <script type="module" src="app.js"></script>
+  <script type="module" src="market.js"></script>
 </body>
 </html>

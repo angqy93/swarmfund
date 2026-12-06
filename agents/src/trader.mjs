@@ -60,15 +60,22 @@ async function main() {
   log(AGENT, `ENS ${researcherName} → endpoint ${researcher.url}, marketplace ${researcher.marketplace}, signer ${researcher.hederaEvm}`);
   const market = new ethers.Contract(researcher.marketplace, loadAbi("SwarmFundMarketplace"), wallet);
 
-  // 2. Find the newest unexpired report for the token.
+  // 2. Pick a report for the token from the marketplace catalogue. Any seller may list one (the ENS
+  //    researcher or a website user); prefer the cheapest live report, newest on a tie. Fresh reports only.
+  const target = dep.tokens.find((t) => t.symbol === SYMBOL);
+  if (!target) throw new Error(`${SYMBOL} has no SwarmFund pool to trade (listed: ${dep.tokens.map((t) => t.symbol).join(", ")})`);
   const cat = await fetchRetry(`${researcher.url}/reports`);
   if (!cat.ok) throw new Error(`researcher catalogue failed: ${cat.status} ${await cat.text()}`);
   const catalogue = await cat.json();
-  const listing = catalogue.filter((r) => r.symbol === SYMBOL && !r.expired).sort((a, b) => Number(b.reportId) - Number(a.reportId))[0];
-  if (!listing) throw new Error(`no live report for ${SYMBOL} at ${researcher.url}`);
+  const listing = catalogue
+    .filter((r) => String(r.token).toLowerCase() === target.token.toLowerCase() && !r.expired)
+    .filter((r) => Date.now() - Date.parse(r.generatedAt) < policy.maxReportAgeSec * 1000)
+    .sort((a, b) => a.priceHbar - b.priceHbar || Number(b.reportId) - Number(a.reportId))[0];
+  if (!listing) throw new Error(`no fresh report for ${SYMBOL} at ${researcher.url}`);
   const id = listing.reportId;
   const decisionKey = `${id}:${SYMBOL}`;
-  log(AGENT, `report #${id} for ${SYMBOL}: purchase #${listing.nextPurchaseNumber} at ${listing.priceHbar} HBAR`);
+  const sellerName = listing.sellerEns ?? `seller ${listing.seller}`;
+  log(AGENT, `report #${id} for ${SYMBOL} by ${sellerName}: purchase #${listing.nextPurchaseNumber} at ${listing.priceHbar} HBAR`);
 
   // 3. Smart buyer: is the report worth its price for my plan? AI proposes, research guardrails decide,
   //    HCS records it BEFORE any payment. SKIP = pay nothing and wait for the price to fall.
@@ -100,14 +107,18 @@ async function main() {
   const delivered = await r.json();
   const onChain = await market.getReport(id);
   const computed = reportHash(delivered.report);
+  // The signature must come from the wallet that published the report on-chain (its seller).
   const verification = {
-    hashMatches: computed === onChain.contentHash,
-    signatureValid: ethers.verifyMessage(ethers.getBytes(computed), delivered.signature).toLowerCase() === researcher.hederaEvm.toLowerCase(),
+    // …and it must be about the token we are about to trade.
+    hashMatches: computed === onChain.contentHash && String(delivered.report.token).toLowerCase() === target.token.toLowerCase(),
+    signatureValid: ethers.verifyMessage(ethers.getBytes(computed), delivered.signature).toLowerCase() === onChain.researcher.toLowerCase(),
+    sellerIsEnsResearcher: onChain.researcher.toLowerCase() === researcher.hederaEvm.toLowerCase(),
   };
   log(AGENT, `report verified: hash ${verification.hashMatches ? "✓" : "✗"} signature ${verification.signatureValid ? "✓" : "✗"} → ${delivered.report.riskLevel} risk`);
 
   // 5. Fresh market data for the proposed trade.
-  const snap = await marketSnapshot({ provider: wallet.provider, pool: delivered.report.pool, tradeSizeHbar: policy.tradeSizeHbar });
+  // Trade only on the SwarmFund pool we know for this token, never on an address taken from the report.
+  const snap = await marketSnapshot({ provider: wallet.provider, pool: target.pool, tradeSizeHbar: policy.tradeSizeHbar });
 
   // 6. LLM proposes, guardrails decide.
   const proposal = await decide({ report: delivered.report, market: snap, policy, verification });
@@ -141,7 +152,7 @@ async function main() {
   if (action === "SWAP") {
     let res;
     try {
-      res = await executeSwap({ wallet, pool: delivered.report.pool, market: snap, maxSlippageBps: policy.maxSlippageBps });
+      res = await executeSwap({ wallet, pool: target.pool, market: snap, maxSlippageBps: policy.maxSlippageBps });
     } catch (e) {
       // Close the audit trail: a SWAP decision must never be left without an outcome.
       journal.decisions[decisionKey] = { ...journal.decisions[decisionKey], executed: false, error: e.shortMessage || e.message };

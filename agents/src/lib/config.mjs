@@ -87,3 +87,11 @@ export async function fetchRetry(url, opts, { tries = 6, waitMs = 2500 } = {}) {
 
 export const log = (agent, msg, extra) =>
   console.log(`[${new Date().toISOString().slice(11, 19)}] [${agent}] ${msg}`, extra ?? "");
+
+/** Run async jobs for one key strictly one after another (e.g. every tx from one wallet → no nonce clashes). */
+const _lanes = new Map();
+export function serial(key, fn) {
+  const next = (_lanes.get(key) ?? Promise.resolve()).then(fn, fn);
+  _lanes.set(key, next.catch(() => {}));
+  return next;
+}
