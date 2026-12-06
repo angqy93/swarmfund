@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ethers } from "ethers";
 import {
-  AGENTS_DIR, env, hederaWallet, loadDeployment, loadAbi, tinybarToWeibar, tinybarToHbar, hashscanTx, log, HEDERA_CHAIN_ID,
+  AGENTS_DIR, env, hederaWallet, loadDeployment, loadAbi, tinybarToWeibar, tinybarToHbar, hashscanTx, log, HEDERA_CHAIN_ID, fetchRetry,
 } from "./lib/config.mjs";
 import { discoverResearcher } from "./lib/ens.mjs";
 import { reportHash } from "./lib/research.mjs";
@@ -52,7 +52,9 @@ async function main() {
   const market = new ethers.Contract(researcher.marketplace, loadAbi("SwarmFundMarketplace"), wallet);
 
   // 2. Find the newest unexpired report for the token.
-  const catalogue = await (await fetch(`${researcher.url}/reports`)).json();
+  const cat = await fetchRetry(`${researcher.url}/reports`);
+  if (!cat.ok) throw new Error(`researcher catalogue failed: ${cat.status} ${await cat.text()}`);
+  const catalogue = await cat.json();
   const listing = catalogue.filter((r) => r.symbol === SYMBOL && !r.expired).sort((a, b) => Number(b.reportId) - Number(a.reportId))[0];
   if (!listing) throw new Error(`no live report for ${SYMBOL} at ${researcher.url}`);
   const id = listing.reportId;
@@ -73,7 +75,7 @@ async function main() {
   // 4. Fetch the report with a signed request, then verify it end-to-end.
   const ts = Math.floor(Date.now() / 1000);
   const sig = await wallet.signMessage(`SwarmFund report ${id} for ${wallet.address.toLowerCase()} at ${ts}`);
-  const r = await fetch(`${researcher.url}/reports/${id}`, { headers: { "x-buyer": wallet.address, "x-timestamp": String(ts), "x-signature": sig } });
+  const r = await fetchRetry(`${researcher.url}/reports/${id}`, { headers: { "x-buyer": wallet.address, "x-timestamp": String(ts), "x-signature": sig } });
   if (!r.ok) throw new Error(`report delivery failed: ${r.status} ${await r.text()}`);
   const delivered = await r.json();
   const onChain = await market.getReport(id);

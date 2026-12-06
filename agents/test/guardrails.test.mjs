@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { evaluate, DEFAULT_POLICY } from "../src/lib/guardrails.mjs";
 import { scoreRisk, canonical, reportHash, holderBalances } from "../src/lib/research.mjs";
 import { ethers } from "ethers";
+import { fetchRetry } from "../src/lib/config.mjs";
 
 const goodCase = () => ({
   chainId: 296n,
@@ -79,4 +80,19 @@ test("holder balances refuse to score a cut-off history (fail closed)", async ()
   try {
     await assert.rejects(holderBalances("0xtoken"), /partial history/);
   } finally { restore(); }
+});
+
+test("fetchRetry retries tunnel errors but never a real refusal", async () => {
+  const real = globalThis.fetch;
+  const run = async (statuses) => {
+    let calls = 0;
+    globalThis.fetch = async () => ({ status: statuses[Math.min(calls++, statuses.length - 1)] });
+    const r = await fetchRetry("http://x", {}, { waitMs: 0 });
+    return { status: r.status, calls };
+  };
+  try {
+    assert.deepEqual(await run([408, 502, 200]), { status: 200, calls: 3 });
+    assert.deepEqual(await run([402]), { status: 402, calls: 1 });
+    assert.deepEqual(await run([502]), { status: 502, calls: 4 }); // gives up after 4 tries
+  } finally { globalThis.fetch = real; }
 });

@@ -67,5 +67,21 @@ export const tinybarToHbar = (t) => Number(BigInt(t)) / 1e8;
 export const hashscanTx = (hash) => `https://hashscan.io/testnet/transaction/${hash}`;
 export const hashscanContract = (addr) => `https://hashscan.io/testnet/contract/${addr}`;
 
+/**
+ * fetch that retries tunnel hiccups: free tunnels answer 408/502 (or drop) a cold request.
+ * Real answers from the server (2xx, and 4xx such as 401/402) are returned at once, never retried.
+ */
+export async function fetchRetry(url, opts, { tries = 4, waitMs = 2000 } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(url, opts);
+      if ((r.status !== 408 && r.status < 500) || i === tries) return r;
+    } catch (e) {
+      if (i === tries) throw e;
+    }
+    await new Promise((s) => setTimeout(s, waitMs));
+  }
+}
+
 export const log = (agent, msg, extra) =>
   console.log(`[${new Date().toISOString().slice(11, 19)}] [${agent}] ${msg}`, extra ?? "");
