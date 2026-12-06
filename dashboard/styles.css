@@ -1,5 +1,7 @@
 /* SwarmFund live dashboard — "hive at night": warm, projector-first, data-dense (see docs/brand.md).
-   Colour meaning: honey gold = money / researcher (the only accent) · green = rebates, SWAP · red = REFUSE / danger. */
+   Palette: two warm colours that belong together — honey (#f5b544: brand, prices, primary actions) and ember (#d9822b: depth,
+   secondary accents) — plus ONE contrast colour, teal (#2dd4bf), kept for what is good for the user: money paid back, verified,
+   LOW risk, SWAP, live. Red is only for danger (HIGH risk, REFUSE, errors). The --green variables now hold the teal. */
 :root {
   color-scheme: dark;
   --bg: #0d0a05;
@@ -12,8 +14,10 @@
   --gold: #f5b544;
   --honey-hi: #ffd57e;
   --gold-soft: rgba(245, 181, 68, .14);
-  --green: #34d399;
-  --green-soft: rgba(52, 211, 153, .14);
+  --ember: #d9822b;
+  --ember-soft: rgba(217, 130, 43, .16);
+  --green: #2dd4bf; /* contrast colour: teal */
+  --green-soft: rgba(45, 212, 191, .14);
   --red: #f87171;
   --red-soft: rgba(248, 113, 113, .14);
   --violet: #f5b544; /* retired: aliased to gold per docs/brand.md */
@@ -66,10 +70,10 @@ em { font-style: normal; }
 a.chip:hover { color: var(--fg); border-color: var(--gold); }
 .chip-ens { color: var(--muted); }
 .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--green); }
-.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(52, 211, 153, .6); animation: ping 2s infinite; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(45, 212, 191, .6); animation: ping 2s infinite; }
 .is-stale .live { color: var(--gold); }
 .is-stale .dot { background: var(--gold); animation: none; }
-@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, .55); } 70% { box-shadow: 0 0 0 10px rgba(52, 211, 153, 0); } 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); } }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(45, 212, 191, .55); } 70% { box-shadow: 0 0 0 10px rgba(45, 212, 191, 0); } 100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0); } }
 
 main { padding: 28px clamp(16px, 3vw, 40px) 16px; max-width: 1600px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 
@@ -117,7 +121,7 @@ main { padding: 28px clamp(16px, 3vw, 40px) 16px; max-width: 1600px; margin: 0 a
 }
 .step-t { font-size: 14px; font-weight: 600; margin-top: 4px; }
 .step-s { font-size: 12px; color: var(--muted); }
-.step.ok .step-icon { color: var(--green); border-color: rgba(52, 211, 153, .5); background: var(--green-soft); box-shadow: 0 0 24px -6px rgba(52, 211, 153, .5); }
+.step.ok .step-icon { color: var(--green); border-color: rgba(45, 212, 191, .5); background: var(--green-soft); box-shadow: 0 0 24px -6px rgba(45, 212, 191, .5); }
 .step.bad .step-icon { color: var(--red); border-color: rgba(248, 113, 113, .55); background: var(--red-soft); box-shadow: 0 0 24px -6px rgba(248, 113, 113, .5); }
 
 /* ---------------------------------------------------------------- reports */
@@ -129,7 +133,7 @@ main { padding: 28px clamp(16px, 3vw, 40px) 16px; max-width: 1600px; margin: 0 a
 .report-title .i { color: var(--gold); }
 .report-meta { display: flex; align-items: center; gap: 12px; }
 .risk { font: 600 13px var(--font); padding: 3px 9px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-strong); color: var(--muted); }
-.risk-low { color: var(--green); background: var(--green-soft); border-color: rgba(52, 211, 153, .4); }
+.risk-low { color: var(--green); background: var(--green-soft); border-color: rgba(45, 212, 191, .4); }
 .risk-medium { color: var(--gold); background: var(--gold-soft); border-color: rgba(245, 181, 68, .4); }
 .risk-high { color: var(--red); background: var(--red-soft); border-color: rgba(248, 113, 113, .45); }
 .pill { font-size: 13px; padding: 5px 12px; border-radius: 999px; background: var(--gold-soft); color: var(--gold); }
@@ -361,7 +365,7 @@ tr.mrow { cursor: pointer; transition: background .15s; }
 tr.mrow:hover, tr.mrow:focus-visible { background: var(--surface-2); }
 .act-cell { text-align: right; }
 .tag { display: inline-block; margin-top: 4px; font: 500 13px var(--font); color: var(--muted); border: 1px solid var(--border-strong); border-radius: 10px; padding: 1px 6px; }
-.tag-ok { color: var(--green); border-color: rgba(52, 211, 153, .4); }
+.tag-ok { color: var(--green); border-color: rgba(45, 212, 191, .4); }
 .locked { font-size: 13px; color: var(--muted); }
 .you { color: var(--gold); }
 
@@ -430,7 +434,7 @@ details summary { cursor: pointer; color: var(--muted); }
   .market-hero, .sell-grid, .wallet-grid { grid-template-columns: minmax(0, 1fr); }
   .tabs { order: 3; width: 100%; overflow-x: auto; }
   .chips { display: none; }
-  table.market th:nth-child(2), table.market td:nth-child(2), table.market th:nth-child(4), table.market td:nth-child(4) { display: none; }
+  table.market th:nth-child(2), table.market td:nth-child(2) { display: none; }
   .topbar { flex-wrap: wrap; }
 }
 
@@ -506,3 +510,50 @@ details summary { cursor: pointer; color: var(--muted); }
 .stats div { display: grid; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
 .stats b { font: 700 22px var(--mono); } .stats span { font-size: 12px; color: var(--muted); }
 @media (max-width: 900px) { .guide ol, .stats { grid-template-columns: minmax(0, 1fr); } }
+
+
+/* ================================================================ design pass: one-row header, clearer market */
+.topbar { flex-wrap: nowrap; }
+.top-right { display: flex; align-items: center; gap: 14px; }
+.top-right .live { font-size: 12px; }
+.top-right .live #status { max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width .3s var(--ease); }
+.top-right .live:hover #status { max-width: 260px; }
+.wallet-chip { white-space: nowrap; }
+.footer { display: grid; gap: 12px; justify-items: center; }
+.footer .chips { justify-content: center; }
+.market-hero { grid-template-columns: minmax(0, 1fr); max-width: 860px; }
+.market-hero .search { margin-top: 22px; }
+.market-hero .search input { font-size: 15px; padding: 15px 16px; }
+.market-hero .search button { padding: 0 22px; }
+.try { margin-top: 10px; }
+.try span { opacity: .75; }
+button.link { font: inherit; color: var(--gold); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+button.link:hover { color: var(--honey-hi); }
+table.market td { padding-top: 14px; padding-bottom: 14px; }
+.tok { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tok-sym { font: 700 16px var(--mono); letter-spacing: .02em; }
+.tok .tag { margin-top: 0; }
+.price { font: 700 18px var(--mono); color: var(--gold); }
+.was { color: var(--green); font-family: var(--font); }
+td.num .muted.small { font-family: var(--font); }
+.act-cell .btn { min-width: 120px; justify-content: center; }
+.activity { display: flex; gap: 14px; align-items: flex-start; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.activity ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--muted); }
+.activity li a { color: var(--fg); font-weight: 600; }
+.activity time { font: 12px var(--mono); margin-left: 6px; opacity: .8; }
+.act-live { white-space: nowrap; padding-top: 1px; }
+.how { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 8px; color: var(--muted); }
+.how b { color: var(--fg); }
+.sell-grid aside { display: grid; gap: 10px; align-content: start; }
+.detail-head h2:focus { outline: none; }
+.risk-low { color: var(--green); background: var(--green-soft); border-color: rgba(45, 212, 191, .4); }
+.badge-ok { color: var(--green); background: var(--green-soft); }
+.tag-ok { color: var(--green); border-color: rgba(45, 212, 191, .4); }
+.hero-title .gold, .gold { color: var(--gold); }
+.btn-gold { box-shadow: 0 6px 18px -8px rgba(245, 181, 68, .55); }
+@media (max-width: 900px) {
+  .topbar { flex-wrap: wrap; }
+  table.market th:nth-child(2), table.market td:nth-child(2), table.market th:nth-child(3), table.market td:nth-child(3) { display: none; }
+  .act-cell .btn { min-width: 0; }
+}
+@media (max-width: 600px) { .tabs .tab { padding: 7px 10px; white-space: nowrap; } .tabs { overflow-x: auto; } }

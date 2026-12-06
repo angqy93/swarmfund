@@ -37,13 +37,10 @@
       <a class="tab" href="#wallet" data-tab="wallet">My wallet</a>
       <a class="tab" href="#live" data-tab="live">Live agents</a>
     </nav>
-    <button id="wallet-chip" class="wallet-chip" type="button">Create wallet</button>
-    <nav class="chips" aria-label="On-chain sources">
-      <a class="chip" id="link-contract" target="_blank" rel="noopener">Hedera contract</a>
-      <a class="chip" id="link-topic" target="_blank" rel="noopener">Audit log</a>
-      <span class="chip chip-ens">ENS names</span>
-      <span class="live" role="status" aria-atomic="true"><span class="dot" aria-hidden="true"></span><span id="status">Connecting…</span></span>
-    </nav>
+    <div class="top-right">
+      <span class="live" role="status" aria-atomic="true" title="Live data from Hedera"><span class="dot" aria-hidden="true"></span><span id="status">Connecting…</span></span>
+      <button id="wallet-chip" class="wallet-chip" type="button">Create wallet</button>
+    </div>
   </header>
 
   <main id="main">
@@ -53,12 +50,13 @@
         <div>
           <h2 id="market-title" class="hero-title">Is this token safe? Buy the research together.</h2>
           <p class="hero-sub">Every report is sold on-chain at a falling price: each new buyer pays less, and earlier buyers get paid back automatically. Humans and AI agents buy from the same market.</p>
+          <form id="market-search" class="search" role="search">
+            <label for="market-q" class="sr">Find a token</label>
+            <input id="market-q" type="text" autocomplete="off" spellcheck="false" placeholder="Token symbol, or any Hedera token id: 0.0.12345 / 0x…" />
+            <button type="submit">Check token</button>
+          </form>
+          <p class="try muted small">Try <button type="button" class="link" data-try="SAFE">SAFE</button> · <button type="button" class="link" data-try="TPEPE">TPEPE</button> · <button type="button" class="link" data-try="0.0.429274">0.0.429274</button> <span>(testnet USDC, any Hedera token works)</span></p>
         </div>
-        <form id="market-search" class="search" role="search">
-          <label for="market-q" class="sr">Find a token</label>
-          <input id="market-q" type="text" autocomplete="off" spellcheck="false" placeholder="Search a symbol, or paste any Hedera token: 0.0.12345 or 0x…" />
-          <button type="submit">Find</button>
-        </form>
       </div>
       <div id="guide"></div>
       <div id="market-found"></div>
@@ -66,11 +64,11 @@
       <div class="card">
         <div class="card-head">
           <h2>Tokens <span id="market-count" class="count-note">…</span></h2>
-          <p class="hint">Verdicts stay locked until you buy, price shown is what the next buyer pays</p>
+          <p class="hint">🔒 Verdicts unlock when you buy. Prices fall with every buyer.</p>
         </div>
         <div class="table-wrap"><table class="market">
-          <thead><tr><th scope="col">Token</th><th scope="col">Research</th><th scope="col" class="num">Price now</th><th scope="col" class="num">Buyers</th><th scope="col">Verdict</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
-          <tbody id="market-rows"><tr><td colspan="6"><div class="skeleton"></div></td></tr></tbody>
+          <thead><tr><th scope="col">Token</th><th scope="col">Research by</th><th scope="col" class="num">Buyers</th><th scope="col" class="num">Next buyer pays</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
+          <tbody id="market-rows"><tr><td colspan="5"><div class="skeleton"></div></td></tr></tbody>
         </table></div>
       </div>
     </section>
@@ -91,6 +89,7 @@
             <datalist id="token-list"></datalist>
             <button id="sell-analyse" type="submit" class="btn">Analyse</button>
           </div>
+          <p id="sell-chips" class="try muted small"></p>
           <p id="sell-msg" class="muted small" role="status"></p>
           <div id="sell-draft" hidden></div>
           <div id="sell-publish" hidden>
@@ -116,6 +115,13 @@
           </div>
         </form>
         <aside class="card">
+          <h3>How selling works</h3>
+          <ol class="how small">
+            <li><b>Analyse.</b> The SwarmFund analyser reads the token on Hedera and signs the facts it finds.</li>
+            <li><b>Judge.</b> You add the verdict (LOW / MEDIUM / HIGH) and a note — that's what buyers pay for.</li>
+            <li><b>Earn.</b> 90% of the first sale, 50% of every sale after, from people and from AI agents.</li>
+          </ol>
+          <hr>
           <h3>Your reports for sale</h3>
           <div id="sell-mine" class="mine-list"><p class="muted small">Create a wallet to start selling.</p></div>
         </aside>
@@ -229,7 +235,7 @@
 
   <dialog id="detail" class="detail" aria-labelledby="detail-title">
     <div class="detail-head">
-      <h2 id="detail-title">Token</h2>
+      <h2 id="detail-title" tabindex="-1">Token</h2>
       <div class="detail-actions"><button class="btn btn-sm" type="button" data-share>Copy link</button>
       <button class="x" type="button" data-close aria-label="Close">×</button></div>
     </div>
@@ -238,7 +244,13 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <footer class="footer">
-    Every figure on this page is read live from the Hedera mirror node and Sepolia ENS — nothing is mocked. Refreshes every 10 seconds.
+    <nav class="chips" aria-label="On-chain sources">
+      <a class="chip" id="link-contract" target="_blank" rel="noopener">Marketplace contract ↗</a>
+      <a class="chip" id="link-topic" target="_blank" rel="noopener">HCS audit log ↗</a>
+      <a class="chip" href="https://sepolia.app.ens.domains/swarmfund-team42.eth" target="_blank" rel="noopener">ENS names ↗</a>
+      <a class="chip" href="https://github.com/angqy93/SwarmFund" target="_blank" rel="noopener">Source ↗</a>
+    </nav>
+    <p>Every figure is read live from Hedera testnet and Sepolia ENS, nothing is mocked. Testnet only: no real money.</p>
   </footer>
 
   <script type="module" src="app.js"></script>

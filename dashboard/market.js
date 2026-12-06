@@ -181,6 +181,7 @@ async function refreshBalance() {
     S.earnings = earn;
   } catch { /* keep last value */ }
   renderChip();
+  renderGuide();
   if (current() === "wallet") renderWallet();
 }
 
@@ -299,27 +300,40 @@ function rows() {
 
 function renderMarket() {
   const list = rows();
-  $("market-count").textContent = `${list.length} tokens, ${S.reports.length} reports`;
+  $("market-count").textContent = `${list.length} tokens`;
   $("token-list").innerHTML = list.map((r) => `<option value="${esc(r.symbol)}">${esc(r.name)}</option>`).join("");
+  renderSellChips(list);
   if (!S.loaded) return;
   $("market-rows").innerHTML = list.map((row) => {
     const mine = row.mine[0];
-    const verdict = mine && cache[mine.reportId] ? riskBadge(cache[mine.reportId].report.riskLevel) : mine ? `<span class="muted small">owned</span>` : row.best ? lock : "—";
-    const research = row.best
-      ? `${row.liveCount} live report${row.liveCount > 1 ? "s" : ""}${row.sellers > 1 ? `, ${row.sellers} sellers` : ""}<br><span class="muted small">latest by ${who(row.latest.researcher, true)}</span>`
-      : `<span class="muted">no report for sale</span>`;
-    const action = mine ? `<button class="btn btn-sm" data-open="${esc(row.token ?? row.symbol)}">Open</button>`
-      : row.best ? `<button class="btn btn-sm btn-quiet" data-buy="${esc(row.best.reportId)}">Buy for ${hbar(row.best.currentPrice)} HBAR</button>`
-      : `<button class="btn btn-sm" data-request="${esc(row.token ?? row.symbol)}">Request report</button>`;
-    return `<tr class="mrow" data-open="${esc(row.token ?? row.symbol)}" tabindex="0">
-      <td><b>${esc(row.symbol)}</b> <span class="muted">${esc(row.name)}</span><br>
-        <span class="tag ${row.tradable ? "tag-ok" : ""}">${row.tradable ? "agents can trade" : "research only"}</span></td>
-      <td>${research}</td>
-      <td class="num">${row.best ? `<b>${hbar(row.best.currentPrice)}</b> <span class="muted small">for #${row.best.nextPurchase}</span>` : "—"}</td>
-      <td class="num">${row.buyers}</td>
-      <td>${verdict}</td>
+    const key = esc(row.token ?? row.symbol);
+    const c = mine && cache[mine.reportId];
+    const seller = row.best ? `${who(row.best.researcher, true)}${row.sellers > 1 ? `<span class="muted small"> +${row.sellers - 1} more</span>` : ""}` : `<span class="muted">no report yet</span>`;
+    // One clear action per row: open what you own, buy the best report, or ask for one.
+    const action = mine ? `<button class="btn btn-sm" data-open="${key}">${c ? riskBadge(c.report.riskLevel) : ""} Open report</button>`
+      : row.best ? `<button class="btn btn-sm btn-gold" data-buy="${esc(row.best.reportId)}">🔒 Unlock</button>`
+      : `<button class="btn btn-sm" data-request="${key}">Request report</button>`;
+    const p0 = row.best ? Number(row.best.p0) : 0, now = row.best ? Number(row.best.currentPrice) : 0;
+    const price = row.best
+      ? `<b class="price">${hbar(row.best.currentPrice)}</b> <span class="muted small">HBAR</span>${now < p0 ? `<br><span class="small was">first buyer paid ${hbar(row.best.p0)}</span>` : `<br><span class="small muted">be the first buyer</span>`}`
+      : `<span class="muted">—</span>`;
+    return `<tr class="mrow" data-open="${key}" tabindex="0">
+      <td><div class="tok"><span class="tok-sym">${esc(row.symbol)}</span><span class="muted">${esc(row.name)}</span>${row.tradable ? "" : `<span class="tag">research only</span>`}</div></td>
+      <td>${seller}</td>
+      <td class="num">${row.buyers || `<span class="muted">0</span>`}</td>
+      <td class="num">${price}</td>
       <td class="act-cell">${action}</td></tr>`;
-  }).join("") || `<tr><td colspan="6" class="muted">No tokens yet.</td></tr>`;
+  }).join("") || `<tr><td colspan="5" class="muted">No tokens yet.</td></tr>`;
+}
+
+/** Quick picks under the Sell form, so nobody has to know a symbol by heart. */
+function renderSellChips(list) {
+  const el = $("sell-chips");
+  if (!el || el.dataset.done) return;
+  const picks = list.filter((r) => r.tradable).slice(0, 6).map((r) => r.symbol);
+  if (!picks.length) return;
+  el.dataset.done = "1";
+  el.innerHTML = `Quick pick: ${picks.map((sym) => `<button type="button" class="link" data-pick="${esc(sym)}">${esc(sym)}</button>`).join(" · ")} · <button type="button" class="link" data-pick="0.0.429274">0.0.429274</button>`;
 }
 
 function findRow(key) {
@@ -337,12 +351,12 @@ function openDetail(key, { keepChoice = false, fromLink = false } = {}) {
     history.replaceState(null, "", k.startsWith("seller:") ? `#s/${k.slice(7)}` : `#t/${encodeURIComponent(row?.symbol ?? k)}`);
   }
   renderDetail();
-  if (!$("detail").open) $("detail").showModal();
+  if (!$("detail").open) { $("detail").showModal(); $("detail-title").focus(); }
 }
 
 function scheduleText(r) {
   const next = [0, 1, 2].map((i) => hbar(priceAt(r.p0, r.pMin, r.step, r.nextPurchase + i)));
-  return `Next buyers pay ${next.join(" → ")} HBAR`;
+  return `next buyers pay ${next.join(" → ")} HBAR`;
 }
 
 function renderDetail() {
@@ -365,11 +379,13 @@ function renderDetail() {
         <div><b>Report #${esc(r.reportId)}</b> by ${who(r.researcher, true)} <span class="muted small">· ${esc(ago(r.at))}</span></div>
         <div>${c ? riskBadge(c.report.riskLevel) : mine ? "" : lock}</div>
       </header>
-      <p class="muted small">${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"}, seller earned ${hbar(r.researcherRevenue)} HBAR
-        ${r.expired ? ", <b>expired</b>" : `, ${scheduleText(r)}`}
-        ${myBuy ? `, you paid ${hbar(myBuy.paid)}, got back <b class="green">${hbar(myBuy.rebates)}</b>` : ""}</p>
+      <p class="muted small">${[
+        `${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"}`, `seller earned ${hbar(r.researcherRevenue)} HBAR`,
+        r.expired ? "<b>expired</b>" : scheduleText(r),
+        myBuy ? `you paid ${hbar(myBuy.paid)}, got back <b class="green">${hbar(myBuy.rebates)}</b>` : "",
+      ].filter(Boolean).join(" · ")}</p>
       <div class="rep-actions">
-        ${mine ? `<button class="btn btn-sm" data-unlock="${esc(r.reportId)}">${c ? "Show report" : "Download & verify"}</button>
+        ${mine ? `<button class="btn btn-sm ${c ? "" : "btn-gold"}" data-unlock="${esc(r.reportId)}">${c ? "Show report" : "Download & verify"}</button>
 `
           : r.expired ? "" : !isHosted(r.reportId) ? `<span class="muted small">no longer available from its host</span>`
           : `<button class="btn btn-sm btn-gold" data-buy="${esc(r.reportId)}">Buy for ${hbar(r.currentPrice)} HBAR</button>`}
@@ -473,13 +489,14 @@ function renderGuide() {
 }
 
 function renderActivity() {
-  const feed = activityFeed(S.reports, 5);
-  $("activity").innerHTML = feed.length ? `<span class="act-live"><span class="dot"></span>Live</span>` + feed.map((i) => {
+  const feed = activityFeed(S.reports, 3);
+  const when = (t) => (t && t > 1.6e12 ? `<time>${esc(ago(t))}</time>` : ""); // skip clocks that aren't real timestamps
+  $("activity").innerHTML = feed.length ? `<span class="act-live"><span class="dot"></span>Just now</span><ul>` + feed.map((i) => {
     const r = i.report, link = `<a href="#t/${encodeURIComponent(r.symbol)}" data-open="${esc(r.token ?? r.symbol)}">${esc(r.symbol)}</a>`;
     return i.kind === "buy"
-      ? `<span class="act-item">${who(i.buyer)} bought the ${link} report for <b>${hbar(i.paid)}</b>${i.rebatePool > 0n ? ` · earlier buyers got <b class="green">${hbar(i.rebatePool)}</b> back` : ""} <time>${esc(ago(i.at))}</time></span>`
-      : `<span class="act-item">${who(r.researcher, true)} listed a ${link} report <time>${esc(ago(i.at))}</time></span>`;
-  }).join("") : "";
+      ? `<li>${who(i.buyer)} bought ${link} research for <b>${hbar(i.paid)} HBAR</b>${i.rebatePool > 0n ? ` → <b class="green">${hbar(i.rebatePool)}</b> paid back to earlier buyers` : ""} ${when(i.at)}</li>`
+      : `<li>${who(r.researcher)} listed ${link} research ${when(i.at)}</li>`;
+  }).join("") + "</ul>" : "";
 }
 
 /** Tell the user when later buyers paid them back since their last visit. */
@@ -826,7 +843,7 @@ async function withdraw(btn) {
 
 // ------------------------------------------------------------------ one click handler for everything
 document.addEventListener("click", (ev) => {
-  const t = ev.target.closest("[data-buy],[data-open],[data-request],[data-unlock],[data-sell],[data-create],[data-faucet],[data-withdraw],[data-copy],[data-reveal],[data-forget],[data-close],[data-cancel],[data-disconnect],[data-reconnect],[data-remove],[data-share],[data-seller],[data-dismiss-guide],#wallet-chip");
+  const t = ev.target.closest("[data-buy],[data-open],[data-request],[data-unlock],[data-sell],[data-create],[data-faucet],[data-withdraw],[data-copy],[data-reveal],[data-forget],[data-close],[data-cancel],[data-disconnect],[data-reconnect],[data-remove],[data-share],[data-seller],[data-dismiss-guide],[data-try],[data-pick],#wallet-chip");
   if (!t) return;
   const d = t.dataset;
   if (d.buy) { ev.stopPropagation(); return chooseReport(d.buy); }
@@ -841,6 +858,8 @@ document.addEventListener("click", (ev) => {
   if (d.copy) { navigator.clipboard?.writeText(d.copy); return toast("Address copied"); }
   if ("reveal" in d) { $("key-out").textContent = S.wallet.privateKey; return; }
   if ("disconnect" in d) return disconnect();
+  if (d.try) { $("market-q").value = d.try; return $("market-search").requestSubmit(); }
+  if (d.pick) { $("sell-token").value = d.pick; return $("sell-form").requestSubmit(); }
   if (d.seller) { ev.preventDefault(); ev.stopPropagation(); return openDetail(`seller:${d.seller}`); }
   if ("share" in d) { navigator.clipboard?.writeText(location.href); return toast("Link copied — it opens this page directly"); }
   if ("dismissGuide" in d) { try { localStorage.setItem("sf.guide.v1", "hidden"); } catch { /* */ } return renderGuide(); }
