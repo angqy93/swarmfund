@@ -123,7 +123,7 @@ export function createHive3D(host, { reduceMotion }) {
     const xs = model.cells.map((c) => c.x), zs = model.cells.map((c) => c.z);
     const midX = (Math.min(...xs) + Math.max(...xs)) / 2, midZ = (Math.min(...zs) + Math.max(...zs)) / 2;
     const extent = Math.max(...model.cells.map((c) => Math.hypot(c.x - midX, c.z - midZ))) + 0.6;
-    fit = { x: midX, z: midZ, d: 2.6 + extent * 2.4 };
+    fit = { x: midX, z: midZ, d: 3.2 + extent * 2.6 };
     riseStart = -1; // start the rise on the next frame
     resize();
   }
@@ -156,24 +156,27 @@ export function createHive3D(host, { reduceMotion }) {
     }
     const sway = reduceMotion ? 0 : Math.sin(t / 6000) * 0.25;
     camera.position.set(fit.x + Math.sin(sway) * fit.d * 0.62, fit.d * 0.78, fit.z + Math.cos(sway) * fit.d * 0.62);
-    camera.lookAt(fit.x, 0.45, fit.z);
+    camera.lookAt(fit.x, 0.75, fit.z);
     for (const d of drops) {
       d.s.visible = !reduceMotion && rise === 1;
       if (!d.s.visible) continue;
       const k = (t / 1900 + d.phase) % 1;
       d.s.position.lerpVectors(d.a, d.b, k);
-      d.s.position.y += Math.sin(k * Math.PI) * 0.8; // arc over the columns
+      d.s.position.y += Math.sin(k * Math.PI) * 0.25 - 0.15; // low arc, below the labels
     }
     composer.render();
-    // Place each label over its column, then nudge any label that would cover an earlier one upwards.
+    // Place each label over its column; a label that would cover an earlier one moves sideways, never out of frame.
     const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight;
     const placed = [];
     for (const it of items) {
       p.copy(it.top).project(camera);
       const w = it.el.offsetWidth, h = it.el.offsetHeight;
-      const x = ((p.x + 1) / 2) * W - w / 2;
+      let x = ((p.x + 1) / 2) * W - w / 2;
       let y = ((1 - p.y) / 2) * H - h * 1.15;
-      for (const q of placed) if (x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h) y = q.y - h - 2;
+      const hit = () => placed.find((q) => x < q.x + q.w && q.x < x + w && y < q.y + q.h && q.y < y + h);
+      for (let tries = 0, q; (q = hit()) && tries < 6; tries++) x = x + w / 2 < q.x + q.w / 2 ? q.x - w - 4 : q.x + q.w + 4;
+      x = Math.min(Math.max(x, 4), W - w - 4); // never leave the frame
+      y = Math.min(Math.max(y, 4), H - h - 4);
       placed.push({ x, y, w, h });
       it.el.style.transform = `translate(${x}px, ${y}px)`;
     }

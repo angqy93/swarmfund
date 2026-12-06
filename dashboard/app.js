@@ -348,6 +348,9 @@ function guardrailGrid(failed = [], checks = GUARDRAILS) {
     `<li class="${bad.has(g) ? "fail" : "pass"}" title="${g}">${icon(bad.has(g) ? "x" : "check", "i i-xs")}<span>${esc(CHECK_LABEL[g] ?? g)}</span></li>`).join("")}</ul>`;
 }
 
+// HCS keeps the agent's exact words forever; for display, hide the raw error inside an "AI unavailable" fallback.
+const plainReason = (r) => String(r ?? "").replace(/^AI unavailable \(.*?\); rules-only: /s, "AI was unavailable, so the rules decided: ");
+
 function feedItem(h, isNew) {
   const b = h.body;
   const sig = h.verified ? `<span class="sig ok" title="Signature matches the agent wallet">${icon("shield", "i i-xs")}signed</span>`
@@ -360,7 +363,7 @@ function feedItem(h, isNew) {
     const swap = b.action === "SWAP";
     kind = swap ? "swap" : "refuse";
     title = `${who(b.agent)} decided <span class="act act-${swap ? "swap" : "refuse"}">${esc(b.action)}</span> on <b>${esc(b.symbol)}</b>`;
-    body = `<p class="reason">“${esc(b.reason)}”</p>
+    body = `<p class="reason">“${esc(plainReason(b.reason))}”</p>
       <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)}${b.conf != null ? ` (${Math.round(Number(b.conf) * 100)}% conf.)` : ""}, ${esc(b.risk)} risk, ${esc(b.size)} HBAR</p>
       ${guardrailGrid(Array.isArray(b.failed) ? b.failed : [])}`;
   } else if (b.type === "RESEARCH") {
@@ -369,7 +372,7 @@ function feedItem(h, isNew) {
     title = buy
       ? `${who(b.agent)} <span class="act act-buy">bought</span> the <b>${esc(b.symbol)}</b> report for <b class="gold">${esc(b.price)} HBAR</b>`
       : `${who(b.agent)} <span class="act act-skip">skipped</span> the <b>${esc(b.symbol)}</b> report at <b>${esc(b.price)} HBAR</b> — waiting for the price to fall`;
-    body = `<p class="reason">“${esc(b.reason)}”</p>
+    body = `<p class="reason">“${esc(plainReason(b.reason))}”</p>
       <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)}, report #${esc(b.reportId)}</p>
       ${guardrailGrid(Array.isArray(b.failed) ? b.failed : [], RESEARCH_CHECKS)}`;
   } else if (b.type === "OUTCOME") {
