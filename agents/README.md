@@ -16,7 +16,7 @@ The autonomous agents and their ENS identities.
 | `src/lib/guardrails.mjs` | ✅ tested | 10 checks that can veto any trade |
 | `src/lib/venue.mjs` | 🟡 | Market snapshot + swap on MiniAMM |
 | `test/guardrails.test.mjs` | ✅ 13 passing | Guardrails, risk scoring, report hashing |
-| `scripts/setup-ens.mjs` | ⬜ **B1** | Create subnames + text records on Sepolia (spec in header) |
+| `scripts/setup-ens.mjs` | 🟡 written, dry-run on Sepolia | Writes agent subname records (ENSv2) into the parent name's resolver, then checks they resolve |
 
 ## Commands (from repo root)
 ```bash

@@ -42,9 +42,9 @@ How to use this file:
 ## Member B — Agents & ENS
 | # | Task | Status | Target (MYT) | Notes |
 |---|---|---|---|---|
-| B0 | Get Sepolia ETH (faucet) + register a `.eth` name on Sepolia at app.ens.domains | ⬜ | 10:30 | Faucets are slow — start first |
+| B0 | Get Sepolia ETH (faucet) + register a `.eth` name on Sepolia at app.ens.domains | ⬜ | 10:30 | Faucets are slow — start first. ~0.05 Sepolia ETH is plenty. The app (ENSv2) gives the name its own resolver automatically — nothing else to set up |
 | B0b | Get an LLM API key (`ANTHROPIC_API_KEY`) | ⬜ | 10:30 | Without it: `AI_MODE=rules` (labelled rules-only) |
-| B1 | Write `agents/scripts/setup-ens.mjs` (spec in file header): subnames `researcher.` `alpha.` `beta.` `gamma.` + text records (`url`, `com.swarmfund.role`, `com.swarmfund.hedera-evm`, `com.swarmfund.marketplace`, `com.swarmfund.hcs-topic`) | ⬜ | 13:00 | Names must resolve; no hard-coded values (ENS rule) |
+| B1 | ✅ `agents/scripts/setup-ens.mjs` written (ENSv2: writes subname records into the parent's resolver) and dry-run against Sepolia → **run `npm run setup:ens`** once B0 is done | ⬜ | 13:00 | Re-run after B3 so the `url` record is public. Script checks every name resolves |
 | B2 | Run researcher: `npm run researcher -- --publish` → reports for EXM + SAFE published on-chain | ⬜ | 14:00 | Needs A2–A4 done |
 | B3 | Expose researcher publicly (e.g. `npx localtunnel --port 8787` or deploy to Render) and put URL in ENS `url` record | ⬜ | 14:30 | |
 | B4 | **Run traders** (`npm run trader -- --agent alpha --token SAFE` …): `alpha --token SAFE` → SWAP ✅ ; `beta --token EXM` → REFUSE ✅ ; `gamma --token SAFE` → buys cheaper + alpha gets rebate | ⬜ | 16:00 | Hedera qualifier — do it early |
@@ -73,6 +73,8 @@ How to use this file:
 
 ## 🚧 Blockers
 - B: after registering the Sepolia ENS name, update `ENS_PARENT_NAME` / `RESEARCHER_ENS` in `.env` and the `TRADER_*_ENS` lines in `.env.agents` (they still say `swarmfund-yourteam.eth`).
+- B: needs a repo-root `.env` with `HEDERA_OPERATOR_ID` / `HEDERA_OPERATOR_KEY` (HCS audit writes — ask A), `SEPOLIA_PRIVATE_KEY`, `ENS_PARENT_NAME`, `RESEARCHER_ENS`, `ANTHROPIC_API_KEY` (or `AI_MODE=rules`).
+- Contract tests on Windows: Hardhat native binding missing (npm optional-deps bug) — agent tests unaffected.
 - _(write here: what's blocked, who can unblock it)_
 
 ## 📝 Decisions log
