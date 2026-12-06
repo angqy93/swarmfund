@@ -40,6 +40,7 @@ export function mountDemo(app, { tokens }) {
   const maxRuns = Number(env("DEMO_MAX_RUNS", "40"));
   const fundHbar = env("DEMO_FUND_HBAR", "14");          // report (≤10) + trade (0.5) + gas
   const minOperatorHbar = Number(env("DEMO_MIN_OPERATOR_HBAR", "60"));
+  const runTimeoutSec = Number(env("DEMO_RUN_TIMEOUT_SEC", "240"));
   const symbols = new Set(tokens.map((t) => t.symbol));
 
   fs.mkdirSync(path.dirname(STORE), { recursive: true });
@@ -127,7 +128,10 @@ export function mountDemo(app, { tokens }) {
         .forEach((l) => push(l.replace(/^\[[\d:]+\] \[[^\]]+\] /, "")));
       child.stdout.on("data", onData);
       child.stderr.on("data", onData);
+      // A hung network call must not leave the button "busy" for every later visitor.
+      const killer = setTimeout(() => { push(`error: run took over ${runTimeoutSec}s — stopped`); child.kill(); }, runTimeoutSec * 1000);
       const code = await new Promise((resolve) => child.on("close", resolve));
+      clearTimeout(killer);
       run.state = code === 0 ? "done" : "failed";
       if (code !== 0 && !run.outcome) run.outcome = "ERROR";
     } catch (e) {
