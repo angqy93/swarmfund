@@ -27,7 +27,7 @@ const wallet = hederaWallet("RESEARCHER_KEY");
 const dep = loadDeployment();
 const market = new ethers.Contract(dep.marketplace, loadAbi("SwarmFundMarketplace"), wallet);
 const ensName = env("RESEARCHER_ENS");
-const publicUrl = env("RESEARCHER_PUBLIC_URL", `http://localhost:${env("RESEARCHER_PORT", "8787")}`);
+const publicUrl = env("RESEARCHER_PUBLIC_URL", `http://localhost:${env("RESEARCHER_PORT", process.env.PORT || "8787")}`);
 
 async function publishAll() {
   const P0 = hbarToTinybar(env("REPORT_PRICE_HBAR", "10"));
@@ -140,5 +140,5 @@ if (republishMin > 0) {
   log(AGENT, `republishing fresh reports every ${republishMin} min`);
   setInterval(() => publishAll().catch((e) => log(AGENT, `⚠ republish failed: ${e.message}`)), republishMin * 60_000);
 }
-const port = Number(env("RESEARCHER_PORT", "8787"));
+const port = Number(env("RESEARCHER_PORT", process.env.PORT || "8787"));
 app.listen(port, () => log(AGENT, `${ensName} serving reports on :${port} (public URL ${publicUrl})`));
