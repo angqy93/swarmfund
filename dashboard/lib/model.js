@@ -41,7 +41,7 @@ export function buildReports(events, hcsEntries, nowSec) {
   const reports = new Map();
   for (const e of events.filter((e) => e.name === "ReportPublished")) {
     reports.set(String(e.reportId), {
-      reportId: String(e.reportId), researcher: e.researcher, tx: e.tx, uri: e.uri ?? null, contentHash: e.contentHash ?? null,
+      reportId: String(e.reportId), researcher: e.researcher, tx: e.tx, uri: e.uri ?? null, contentHash: e.contentHash ?? null, publishedAt: e.at ?? null,
       p0: e.initialPrice, pMin: e.minPrice, step: e.priceStep, expiresAt: e.expiresAt,
       symbol: null, name: null, token: null, risk: null, score: null, at: null,
       researcherRevenue: 0n, protocol: 0n, buyers: [],
@@ -52,7 +52,7 @@ export function buildReports(events, hcsEntries, nowSec) {
     const r = reports.get(String(e.reportId));
     if (!r) continue;
     if (e.name === "ReportPurchased") {
-      r.buyers.push({ buyer: e.buyer, number: Number(e.purchaseNumber), paid: e.price, tx: e.tx });
+      r.buyers.push({ buyer: e.buyer, number: Number(e.purchaseNumber), paid: e.price, tx: e.tx, at: e.at ?? null, rebatePool: e.rebatePool ?? 0n });
       r.researcherRevenue += e.researcherShare; // already includes any rebate overflow
       r.protocol += e.protocolShare;
     } else if (e.name === "RebateCredited") {

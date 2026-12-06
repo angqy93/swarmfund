@@ -124,3 +124,36 @@ export function evidenceSigner(ethers, report) {
     return ethers.verifyMessage(ethers.getBytes(ethers.keccak256(ethers.toUtf8Bytes(canonical(e)))), a.signature);
   } catch { return null; }
 }
+
+/** Newest purchases and listings across the market, for the activity line. */
+export function activityFeed(reports, limit = 6) {
+  const items = [];
+  for (const r of reports) {
+    if (!r.symbol) continue;
+    for (const b of r.buyers) items.push({ kind: "buy", at: b.at, report: r, buyer: b.buyer, paid: b.paid, number: b.number, rebatePool: b.rebatePool ?? 0n });
+    if (r.publishedAt || r.at) items.push({ kind: "publish", at: r.publishedAt ?? (r.at ? new Date(r.at).getTime() : null), report: r });
+  }
+  return items.filter((i) => i.at).sort((a, b) => b.at - a.at).slice(0, limit);
+}
+
+/** Rebates per report the user has earned so far: { reportId: tinybar } — compared across visits for "you got paid back". */
+export function rebatesByReport(reports, me) {
+  const out = {};
+  if (!me) return out;
+  const m = me.toLowerCase();
+  for (const r of reports) {
+    const b = r.buyers.find((x) => String(x.buyer).toLowerCase() === m);
+    if (b && b.rebates > 0n) out[r.reportId] = b.rebates;
+  }
+  return out;
+}
+
+/** What changed since the last snapshot: [{ reportId, symbol, gained }] (gained in tinybar). */
+export function newRebates(before, now, reports) {
+  const out = [];
+  for (const [id, v] of Object.entries(now)) {
+    const prev = BigInt(before?.[id] ?? 0);
+    if (v > prev) out.push({ reportId: id, symbol: reports.find((r) => String(r.reportId) === id)?.symbol ?? "?", gained: v - prev });
+  }
+  return out;
+}

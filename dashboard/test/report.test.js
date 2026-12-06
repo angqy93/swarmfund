@@ -83,3 +83,17 @@ test("marketRows never offers a report its host can no longer deliver", () => {
   assert.equal(row.liveCount, 1);
   assert.equal(marketRows(tokens, reports, { hosted: new Set() })[0].best, null);
 });
+
+test("activity feed + rebate alerts", async () => {
+  const { activityFeed, rebatesByReport, newRebates } = await import("../lib/report.js");
+  const reports = [
+    rep(1, { publishedAt: 1000, buyers: [{ buyer: "0xA", paid: 10n * HBAR, rebates: 2n * HBAR, number: 1, at: 2000 }, { buyer: "0xB", paid: 8n * HBAR, rebates: 0n, number: 2, at: 3000 }] }),
+    rep(2, { symbol: null, publishedAt: 5000 }),
+  ];
+  const feed = activityFeed(reports);
+  assert.deepEqual(feed.map((i) => `${i.kind}:${i.at}`), ["buy:3000", "buy:2000", "publish:1000"]);
+  const now = rebatesByReport(reports, "0xa");
+  assert.deepEqual(now, { 1: 2n * HBAR });
+  assert.deepEqual(newRebates({ 1: String(1n * HBAR) }, now, reports), [{ reportId: "1", symbol: "SAFE", gained: 1n * HBAR }]);
+  assert.deepEqual(newRebates(now, now, reports), []);
+});
