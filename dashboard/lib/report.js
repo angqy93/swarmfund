@@ -72,7 +72,9 @@ export function marketRows(tokens, reports, { me = null, owned = new Set(), host
   return [...rows.values()].map((row) => {
     const live = row.reports.filter(sellable);
     // Default pick: a verified (ENS) seller first, then the cheapest, then the newest.
-    const best = [...live].sort((a, b) => (isVerified(b) - isVerified(a))
+    // Fresh reports (< 1 h, what agents also require) before older ones.
+    const fresh = (r) => (r.at ? nowMs - new Date(r.at).getTime() < 3600_000 : false);
+    const best = [...live].sort((a, b) => (isVerified(b) - isVerified(a)) || (fresh(b) - fresh(a))
       || (a.currentPrice < b.currentPrice ? -1 : a.currentPrice > b.currentPrice ? 1 : Number(b.reportId) - Number(a.reportId)))[0] ?? null;
     const latest = [...(hosted ? row.reports.filter((r) => hosted.has(String(r.reportId))) : row.reports)].sort((a, b) => Number(b.reportId) - Number(a.reportId))[0] ?? null;
     const sellers = new Set(row.reports.map((r) => String(r.researcher).toLowerCase()));

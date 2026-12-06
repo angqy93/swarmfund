@@ -413,12 +413,13 @@ function renderDetail() {
   }).join("");
   const buyable = reports.filter((r) => !own.has(String(r.reportId)) && !r.expired && isHosted(r.reportId) && !isMe(r.researcher))
     .sort((a, b) => (S.verified.has(String(b.researcher).toLowerCase()) - S.verified.has(String(a.researcher).toLowerCase()))
+      || (isFresh(b) - isFresh(a))
       || (a.currentPrice < b.currentPrice ? -1 : a.currentPrice > b.currentPrice ? 1 : Number(b.reportId) - Number(a.reportId)));
   const pick = S.choose && buyable.find((r) => String(r.reportId) === String(S.choose)) ? String(S.choose) : null;
   const chooser = pick ? `<form id="choose" class="choose">
       <h3>Choose a report to buy</h3>
       ${buyable.map((r) => `<label class="opt"><input type="radio" name="pick" value="${esc(r.reportId)}" ${String(r.reportId) === pick ? "checked" : ""}>
-        <span><b>Report #${esc(r.reportId)}</b> by ${who(r.researcher, true)}, <span class="muted">${esc(ago(r.at))}</span><br>
+        <span><b>Report #${esc(r.reportId)}</b> by ${who(r.researcher, true)}, <span class="muted">${esc(ago(r.at))}${isFresh(r) ? "" : " · older than 1 h"}</span><br>
         <span class="small muted">${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"} so far, you'd be buyer #${r.nextPurchase}, later buyers pay ${hbar(priceAt(r.p0, r.pMin, r.step, r.nextPurchase + 1))} → ${hbar(priceAt(r.p0, r.pMin, r.step, r.nextPurchase + 2))}</span></span>
         <b class="opt-price">${hbar(r.currentPrice)} HBAR</b></label>`).join("")}
       <p class="small" id="choose-warn"></p>
@@ -571,6 +572,8 @@ function reportView({ report: rp, verified }) {
     ${metrics ? `<dl class="metrics">${metrics}</dl>` : ""}
   </div>`;
 }
+
+const isFresh = (r) => Boolean(r.at && Date.now() - new Date(r.at).getTime() < 3600_000);
 
 // ------------------------------------------------------------------ actions
 /** Buy buttons open a "choose & confirm" panel: pick among the token's reports, see the price, then confirm. */

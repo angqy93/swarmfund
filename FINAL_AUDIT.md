@@ -82,15 +82,15 @@ HCS topic totals at audit time: DECISION 15+, OUTCOME 15+, RESEARCH 14+, REPORT_
 | 17 | README & sponsor eligibility | ✅ README explains decisions, economics, live addresses, proof tx, ENS names; `docs/submission.md` ready |
 | 18 | Public demo without credentials | ✅ fresh browser profile: wallet + 30 HBAR in seconds, no install, no login |
 
-## Outstanding (not fixed, by design or low risk)
+## Outstanding items — follow-up (second pass)
 
-| Sev | Item | Why not fixed / mitigation |
+| Sev | Item | Status |
 |---|---|---|
-| P2 | Render free tier restarts on every push to `main` (~1–2 min of 503s) and sleeps when idle | **Do not push during judging.** Keep-alive GitHub workflow pings `/health` every 10 min (verified: run 47642569684 succeeded). |
-| P2 | One-click visitor wallets and the "runs left" counter reset when Render restarts | Testnet only; leftover HBAR in old visitor wallets is lost. Hosted reports are not affected (HCS vault). |
-| P2 | Once an agent buys a report, its public HCS decision mentions the risk level | Deliberate: the audit trail is public. Listings themselves no longer reveal the verdict. |
-| P3 | Human sellers' verdicts have no reputation score yet | Mitigated: analyser-signed evidence, required reasoning, ENS/new-seller badges, agents buy only from verified sellers. Outcome-based reputation is the stated next step. |
-| P3 | Reports up to 24 h old are buyable by humans; agents require < 1 h | Agents commission fresh research automatically when nothing fresh exists. |
+| P2 | Render restarts on every push to `main` (~1–2 min of 503s) | **Mitigated in code** (clear message + safe retry, issue 4). **Remaining fix is a Render setting:** Settings → Build & Deploy → *Build Filters* → Included paths `agents/**`, `shared/**`, `package.json`, `package-lock.json` — then website/doc pushes no longer restart the server. Keep-alive workflow verified. |
+| P2 | One-click visitor wallets lost on restart (stranded HBAR, run counter reset) | **Fixed:** after every run the visitor agent returns its unused HBAR to the demo pool, and the run count is persisted in the encrypted Hedera vault (address + time only — visitor private keys are never written to Hedera). |
+| P2 | Public HCS decisions mention the risk level once an agent bought a report | **Kept by design:** the decision audit trail must be public and complete (it is what the Hedera track asks for); listings themselves don't reveal verdicts. |
+| P3 | Reports up to 24 h old offered to humans | **Fixed:** fresh (< 1 h) verified reports are preselected; older ones are labelled "older than 1 h". |
+| P3 | No reputation score for human sellers | **Out of scope** (new feature): mitigated by analyser-signed evidence, required reasoning, ENS / new-seller badges and agents buying only from verified sellers. |
 
 ## Before submitting
 1. No more pushes to `main` until judging ends (Render restarts on push).

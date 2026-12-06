@@ -144,7 +144,7 @@ app.get("/", (_, res) => res.json({
 app.get("/health", (_, res) => res.json({
   ok: true, agent: ensName, address: wallet.address, demo: process.argv.includes("--demo"), reports: Object.keys(store).length,
 }));
-if (process.argv.includes("--demo")) mountDemo(app, { tokens: dep.tokens });
+const demo = process.argv.includes("--demo") ? mountDemo(app, { tokens: dep.tokens, vault }) : null;
 const api = mountMarketApi(app, { dep, market, wallet, store, keep, publishOne, vault, ensName });
 
 // Authenticated delivery: buyer proves wallet ownership; contract proves purchase.
@@ -181,6 +181,7 @@ if (vault) {
     if (n) save();
     log(AGENT, `restored ${n} report(s) from the Hedera vault (${Object.keys(store).length} hosted)`);
     api.restore(restored);
+    demo?.restore(restored);
   } catch (e) { log(AGENT, `⚠ vault restore failed: ${e.message}`); }
 }
 

@@ -35,7 +35,7 @@ export function classify(line) {
   return null;
 }
 
-export function mountDemo(app, { tokens }) {
+export function mountDemo(app, { tokens, vault = null }) {
   const cooldownSec = Number(env("DEMO_COOLDOWN_SEC", "60"));
   const maxRuns = Number(env("DEMO_MAX_RUNS", "40"));
   const fundHbar = env("DEMO_FUND_HBAR", "14");          // report (≤10) + trade (0.5) + gas
@@ -110,7 +110,9 @@ export function mountDemo(app, { tokens }) {
       if (opBal < minOperatorHbar) throw new Error(`operator balance too low (${opBal} HBAR) — demo paused`);
       const agent = ethers.Wallet.createRandom();
       visitors.push({ n, address: agent.address, key: agent.privateKey, at: run.startedAt, token, plan });
-      saveVisitors(); // key saved before funding, so leftover HBAR is never lost
+      saveVisitors(); // key saved locally before funding, so leftover HBAR is never lost mid-run
+      // The run count survives a restart of the free host (address + time only — never the key).
+      vault?.save("visitorrun", String(n), { n, address: agent.address, at: run.startedAt });
       run.address = agent.address;
       push(`new agent ${name} · wallet ${agent.address}`);
       // Same wallet as the website faucet: one transaction at a time, so nonces never clash.
@@ -136,6 +138,17 @@ export function mountDemo(app, { tokens }) {
       const killer = setTimeout(() => { push(`error: run took over ${runTimeoutSec}s — stopped`); child.kill(); }, runTimeoutSec * 1000);
       const code = await new Promise((resolve) => child.on("close", resolve));
       clearTimeout(killer);
+      // 3. Return the agent's unused HBAR to the operator, so nothing is stranded if the host restarts later.
+      try {
+        const w = agent.connect(hederaProvider());
+        const feeReserve = ethers.parseEther("0.15");
+        const left = await w.provider.getBalance(agent.address);
+        if (left > feeReserve) {
+          const back = await w.sendTransaction({ to: operator.address, value: left - feeReserve, gasLimit: 30_000 });
+          await back.wait();
+          push(`returned ${Number(ethers.formatEther(left - feeReserve)).toFixed(2)} unused HBAR to the demo pool`);
+        }
+      } catch (e) { log("demo", `${name}: could not return unused HBAR (${e.shortMessage || e.message})`); }
       run.state = code === 0 ? "done" : "failed";
       if (code !== 0 && !run.outcome) run.outcome = "ERROR";
     } catch (e) {
@@ -150,4 +163,16 @@ export function mountDemo(app, { tokens }) {
   });
 
   log("demo", `one-click demo enabled: ${maxRuns - visitors.length} runs left, ${cooldownSec}s cool-down, ${fundHbar} HBAR per agent`);
+  return {
+    /** After the vault restore: keep counting runs (and naming visitors) where we left off before a restart. */
+    restore(restored) {
+      const known = new Set(visitors.map((v) => v.address));
+      const back = Object.values(restored.visitorrun ?? {}).filter((v) => v?.address && !known.has(v.address));
+      if (!back.length) return;
+      visitors.push(...back);
+      visitors.sort((a, b) => a.n - b.n);
+      saveVisitors();
+      log("demo", `restored ${back.length} earlier run(s) — ${Math.max(0, maxRuns - visitors.length)} runs left`);
+    },
+  };
 }
