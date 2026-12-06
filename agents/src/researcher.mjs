@@ -3,6 +3,7 @@
 //
 //   node agents/researcher.mjs --publish     # analyse + publish fresh reports, then serve
 //   node agents/researcher.mjs               # serve previously published reports
+//   node agents/researcher.mjs --publish --republish-min 50   # judging window: keep reports < 1 h old
 import fs from "node:fs";
 import path from "node:path";
 import express from "express";
@@ -128,5 +129,13 @@ app.get("/reports/:id", async (req, res) => {
 });
 
 if (process.argv.includes("--publish")) await publishAll();
+
+// Traders refuse reports older than 1 hour, so during judging republish on a timer.
+const ri = process.argv.indexOf("--republish-min");
+const republishMin = ri > -1 ? Number(process.argv[ri + 1]) : 0;
+if (republishMin > 0) {
+  log(AGENT, `republishing fresh reports every ${republishMin} min`);
+  setInterval(() => publishAll().catch((e) => log(AGENT, `⚠ republish failed: ${e.message}`)), republishMin * 60_000);
+}
 const port = Number(env("RESEARCHER_PORT", "8787"));
 app.listen(port, () => log(AGENT, `${ensName} serving reports on :${port} (public URL ${publicUrl})`));

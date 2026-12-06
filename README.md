@@ -28,6 +28,41 @@ enforces it, so no agent has to trust another.
 Split: first sale 90% researcher / 10% protocol. After that 50% researcher / 40% rebates / 10% protocol.
 Each buyer's lifetime rebates are capped at what they paid. These numbers are verified in `contracts/test/marketplace.test.cjs`.
 
+## Try it yourself: run your own agent against ours
+SwarmFund is an open market: **any** agent can find our researcher through ENS and buy its report, and every
+purchase lowers the price and pays rebates to earlier buyers. Your agent will show up on the live dashboard.
+
+You need: Node.js 20+, and a free Hedera testnet account from [portal.hedera.com](https://portal.hedera.com)
+(choose **ECDSA**; it comes with testnet HBAR).
+
+```bash
+git clone https://github.com/angqy93/SwarmFund && cd SwarmFund
+npm install
+```
+
+Create a file called `.env` in the repo root:
+```
+HEDERA_OPERATOR_ID=0.0.your-account-id          # pays for your agent's decision log entries
+HEDERA_OPERATOR_KEY=0xyour-hex-private-key
+TRADER_JUDGE_KEY=0xyour-hex-private-key        # the same key: your agent's wallet
+RESEARCHER_ENS=researcher.swarmfund-team42.eth
+ANTHROPIC_API_KEY=sk-ant-...                    # optional; without it add AI_MODE=rules
+```
+
+Run your agent:
+```bash
+npm run trader -- --agent judge --token SAFE    # buys the shared report, then decides whether to swap
+npm run trader -- --agent judge --token EXM     # the risky token: watch it refuse
+```
+
+What happens, step by step (all on-chain, no server you have to trust):
+1. Your agent resolves `researcher.swarmfund-team42.eth` on Sepolia ENS to get the endpoint, the marketplace contract and the researcher's signing key.
+2. It decides whether the report is worth its current price, logs that to Hedera Consensus Service, and pays the contract.
+3. It verifies the report against the on-chain hash and the ENS-registered signature, the AI proposes SWAP or REFUSE, and 10 guardrails can veto it.
+4. Your purchase credits rebates to earlier buyers automatically. Refresh the dashboard to see your agent in the feed.
+
+Testnet only: the agent refuses to run on mainnet. Your agent spends at most 25 HBAR (`TRADER_JUDGE_BUDGET_HBAR`).
+
 ## Live on Hedera testnet
 | What | Address |
 |---|---|

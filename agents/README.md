@@ -51,6 +51,7 @@ Traders only trade on reports **less than 1 hour old**, so publish fresh ones ri
    - `withdraw --key TRADER_ALPHA_KEY`: alpha collects its rebates
    `.env.agents` must contain `TRADER_GAMMA_EXPOSURE_HBAR=50` for gamma's skip.
 
+For the judging window run the researcher with `npm run researcher -- --publish --republish-min 50` so reports never go stale (traders refuse reports older than 1 hour).
 Both windows must stay open while judges use the live demo. Closing the Claude app does not stop them.
 
 ## Done when
