@@ -9,7 +9,7 @@
     "agents"
   ],
   "scripts": {
-    "test": "npm run test -w contracts && npm run test -w agents",
+    "test": "npm run test -w contracts && npm run test -w agents && npm test --prefix dashboard",
     "compile": "npm run compile -w contracts",
     "deploy": "npm run deploy -w contracts",
     "setup:agents": "npm run setup:agents -w contracts",

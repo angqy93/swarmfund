@@ -1,32 +1,100 @@
 <!doctype html>
-<!-- TODO (Member C · tasks C1–C3) — Live demo page. Static: no build step, deploy as-is. -->
+<!-- Live demo page. Static: no build step, deploy the dashboard/ folder as-is. -->
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
   <title>SwarmFund — Research once. Pay together.</title>
+  <meta name="description" content="Live dashboard: AI trading agents share the cost of research on Hedera, discovered through ENS." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 28 9v14l-12 7-12-7V9z' fill='%23F5B544'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
   <script src="config.js"></script>
 </head>
 <body>
-  <header>
-    <h1>SwarmFund</h1>
-    <p class="tagline">Research once. Pay together.</p>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 2 28 9v14l-12 7-12-7V9z" fill="none" stroke="currentColor" stroke-width="2" />
+        <circle cx="16" cy="11" r="2.4" /><circle cx="11" cy="19" r="2.4" /><circle cx="21" cy="19" r="2.4" />
+      </svg>
+      <div>
+        <h1>SwarmFund</h1>
+        <p class="tagline">Research once. Pay together.</p>
+      </div>
+    </div>
+    <nav class="chips" aria-label="On-chain sources">
+      <a class="chip" id="link-contract" target="_blank" rel="noopener">Marketplace · Hedera testnet</a>
+      <a class="chip" id="link-topic" target="_blank" rel="noopener">HCS audit topic</a>
+      <span class="chip chip-ens">ENS · Sepolia</span>
+      <span class="live" role="status" aria-atomic="true"><span class="dot" aria-hidden="true"></span><span id="status">Connecting…</span></span>
+    </nav>
   </header>
 
-  <!-- 1. Economics cards: researcher revenue · rebates distributed · buyers · first buyer savings -->
-  <section id="economics"></section>
+  <main id="main">
+    <!-- Hero: the one number that sells the idea + KPI row -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">Live on Hedera testnet</p>
+        <h2 id="hero-title" class="hero-title">
+          <span id="hero-line">Waiting for the first agent to buy research…</span>
+        </h2>
+        <p class="hero-sub">Every new buyer pays less. Earlier buyers get rebates automatically. The researcher earns more as adoption grows — enforced by a smart contract, not trust.</p>
+      </div>
+      <div class="kpis" id="kpis">
+        <article class="kpi"><h3>Paid by agents</h3><p class="kpi-v"><span data-kpi="totalPaid">0</span><small>HBAR</small></p><p class="kpi-s" id="kpi-purchases">0 purchases</p></article>
+        <article class="kpi kpi-gold"><h3>Researcher revenue</h3><p class="kpi-v"><span data-kpi="researcherRevenue">0</span><small>HBAR</small></p><p class="kpi-s">grows with every buyer</p></article>
+        <article class="kpi kpi-green"><h3>Rebates to earlier buyers</h3><p class="kpi-v"><span data-kpi="rebates">0</span><small>HBAR</small></p><p class="kpi-s">paid out by the contract</p></article>
+        <article class="kpi"><h3>Protocol fee</h3><p class="kpi-v"><span data-kpi="protocol">0</span><small>HBAR</small></p><p class="kpi-s">10% of each sale</p></article>
+      </div>
+    </section>
 
-  <!-- 2. Reports table: per report → token, risk, price now, buyers, each buyer's paid / rebate / net cost -->
-  <section id="reports"></section>
+    <!-- How an agent decides: highlighted with the latest decision -->
+    <section class="pipeline card" aria-labelledby="pipe-title">
+      <div class="pipe-head">
+        <h2 id="pipe-title">How every trade is decided</h2>
+        <p id="pipe-latest" class="pipe-latest">No decisions yet</p>
+      </div>
+      <ol class="steps" id="steps"></ol>
+    </section>
 
-  <!-- 3. Live agent feed from HCS: REPORT_PUBLISHED / DECISION / OUTCOME messages with HashScan links -->
-  <section id="feed"></section>
+    <div class="grid">
+      <section class="card reports" aria-labelledby="reports-title">
+        <div class="card-head">
+          <h2 id="reports-title">Research reports</h2>
+          <p class="hint">Price falls with every purchase · bars show what each buyer really paid</p>
+        </div>
+        <div id="reports" class="reports-body"><div class="skeleton"></div><div class="skeleton"></div></div>
+      </section>
 
-  <!-- 4. ENS agent cards: resolved live from Sepolia (address, role, url, hedera-evm, marketplace) -->
-  <section id="agents"></section>
+      <section class="card feed" aria-labelledby="feed-title">
+        <div class="card-head">
+          <h2 id="feed-title">Agent decisions <span class="badge">HCS</span></h2>
+          <p class="hint">Written to Hedera Consensus Service before any trade</p>
+        </div>
+        <ol id="feed" class="feed-list"><li class="skeleton"></li><li class="skeleton"></li><li class="skeleton"></li></ol>
+      </section>
+    </div>
 
-  <script src="app.js"></script>
+    <section class="agents-wrap" aria-labelledby="agents-title">
+      <div class="card-head">
+        <h2 id="agents-title">Agent identities <span class="badge badge-ens">ENS</span></h2>
+        <p class="hint">Resolved live from Sepolia — traders find the researcher's endpoint, contract and signing key here</p>
+      </div>
+      <div id="agents" class="agents"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Every figure on this page is read live from the Hedera mirror node and Sepolia ENS — nothing is mocked. Refreshes every 10 seconds.
+  </footer>
+
+  <script type="module" src="app.js"></script>
 </body>
 </html>
