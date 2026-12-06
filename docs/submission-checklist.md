@@ -22,11 +22,12 @@
 ## Links to paste into the submission
 - Repo: https://github.com/angqy93/swarmfund
 - Live demo: https://swarmfund.yuen.pro (backup: https://swarmfund-dashboard.vercel.app) · researcher: https://swarmfund.onrender.com
-- Video: _(pending C6)_
+- Video: _(paste after upload — script in `docs/demo-script.md`)_
 - Cover image: open `dashboard/cover.html` (or `<live dashboard URL>/cover.html`) at 1200×630 and screenshot it
+- Project description for the form: `docs/submission.md`
 - Marketplace on HashScan: https://hashscan.io/testnet/contract/0x6fB09aC2DfE3613b4c103D65937E2f33cda167DF
 - Alpha's swap tx: _(pending B4 — copy from the dashboard feed's "swap transaction" link)_
 - HCS topic: https://hashscan.io/testnet/topic/0.0.11755238
-- ENS names: _(pending B1 — `researcher.` / `alpha.` / `beta.` / `gamma.<name>.eth` on https://sepolia.app.ens.domains)_
-- Demo tokens & pools: EXM https://hashscan.io/testnet/contract/0x070686fdb12d00F98E87c531cc6EF57ef8479631 · SAFE https://hashscan.io/testnet/contract/0x166e2AC0FDDf464Ad379B2F520a4b84638f3d1aC
+- ENS names: https://sepolia.app.ens.domains/researcher.swarmfund-team42.eth · alpha / beta / gamma `.swarmfund-team42.eth`
+- Demo tokens & pools: 10 tokens (EXM, SAFE, ORBT, KELP, GHST, WHALE, RUGR, MINTY, DAPE, TPEPE) — see `shared/deployments/hedera-testnet.json`. EXM https://hashscan.io/testnet/contract/0x070686fdb12d00F98E87c531cc6EF57ef8479631 · SAFE https://hashscan.io/testnet/contract/0x166e2AC0FDDf464Ad379B2F520a4b84638f3d1aC
 - Agent wallets: researcher https://hashscan.io/testnet/account/0x1D09fDAB90eF632a2AC9e013BD6B22F58aB1dEB4 · alpha https://hashscan.io/testnet/account/0x963ec5702713bca65A5cA50D4395d3C29B304cD9 · beta https://hashscan.io/testnet/account/0xeEECE05252378e35417E759E1f6A293aF12AA7Ee · gamma https://hashscan.io/testnet/account/0x41424B853A704f7bDBc66408f2605Cd4B0242549

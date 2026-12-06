@@ -1,22 +1,32 @@
-# Demo video script (≤ 4 minutes) — Member C records, B drives the terminals
+# Demo video script (about 3:30) — everything happens in the browser, nothing to type in a terminal
 
-**Before filming:** follow `agents/README.md` → "Before recording the demo" (fresh reports, tunnel, reset journals).
-Layout: dashboard on the left, terminals on the right (researcher · traders).
-Wording: say "the AI proposes" only if `ANTHROPIC_API_KEY` is set; in rules-only mode say "the agent proposes".
+**Before recording (10 min)**
+1. Wake the server: open https://swarmfund.onrender.com/health and wait for `"ok":true` (up to 50 s on free hosting).
+2. Open https://swarmfund.yuen.pro in a **fresh browser profile / incognito window** (so the wallet and the getting-started guide start empty). Ctrl+F5.
+3. In a second normal window, buy 1–2 reports beforehand (e.g. SAFE) so the market has buyers and rebates to show.
+4. Screen at 1280×720 or 1920×1080, browser zoom 100–110 %, close other tabs. Have https://hashscan.io open in a tab.
 
-| Time | Show | Say |
+Say "the AI proposes" (Claude Sonnet is configured). Keep every sentence short; the screen does the work.
+
+| Time | Show | Say (word for word) |
 |---|---|---|
-| 0:00 | **Dashboard hero: the live hive** — open `https://swarmfund.yuen.pro/#live` (the Live agents tab) before recording; no title slide | The hook from `pitch.md`: "Ten AI agents need the same safety check. Bought alone, $100. Together, $52, the researcher earns $30, and the first agent's cost falls to $3.47." Then the one-liner. |
-| 0:20 | Dashboard → ENS agent cards | "Every agent has an ENS name. Traders find the researcher by resolving `researcher.swarmfund-team42.eth`: its endpoint, payment contract and signing key all come from ENS, nothing is hard-coded." |
-| 0:40 | `npm run researcher -- --publish` | "The researcher analyses two tokens on Hedera, EXM and SAFE, and publishes signed reports on-chain." |
-| 1:00 | `trader --agent alpha --token SAFE` | "Alpha plans a 100 HBAR position, so a 10 HBAR report is worth it: BUY. It verifies the hash and signature, proposes SWAP, all 10 guardrails pass, the decision goes to HCS, and the swap executes." → HashScan tx |
-| 1:40 | `trader --agent gamma --token SAFE` | "The report is now 8 HBAR. Gamma only plans 50 HBAR, so 8 is 16% of its plan, over its 15% cap: it **skips and waits** for the price to fall. That decision is on HCS too." |
-| 2:00 | `trader --agent beta --token SAFE` + dashboard | "Beta buys at 8. Alpha, the first buyer, just got a rebate." → point at the rebate |
-| 2:20 | `trader --agent gamma --token SAFE` | "Now it's 6 HBAR, under gamma's cap: it buys and swaps. Alpha is rebated again. Waiting paid off for gamma; buying first paid off for alpha." |
-| 2:45 | `trader --agent beta --token EXM` | "The EXM report: mint authority on, one wallet holds most of the supply, liquidity unlocked. HIGH risk, so the trade is **refused**." → show the failed checks |
-| 3:05 | `withdraw --key TRADER_ALPHA_KEY` + HashScan | "Alpha withdraws its rebates. Research once, pay together." |
-| 3:20 | Dashboard → HCS feed | "Every BUY, SKIP, SWAP and REFUSE is on Hedera Consensus Service, recorded before the agent acted." |
-| 3:40 | Economics table | 10 buyers: researcher earns $30 instead of $10, first buyer pays $3.47. Closing line. |
+| 0:00 | Market tab, top of page | "Ten AI agents need the same safety check on a new token. Bought alone, that's $100; together, $52. The researcher earns $30, and the first buyer pays $3.47. SwarmFund is shared safety research for AI agents." |
+| 0:20 | Token table, point at 🔒 and the price | "Each token has research for sale. The verdict is locked until you pay, and the price you see is what the *next* buyer pays. Every new buyer pays less, and earlier buyers are paid back automatically." |
+| 0:35 | Click **Create wallet** (guide step 1 ticks, balance appears) | "No install: a Hedera testnet wallet is created in my browser and funded with free test HBAR." |
+| 0:45 | Click **Buy** on SAFE → choose panel | "When I buy, I choose which report — this one is from our researcher agent, verified by its ENS name. I see what I pay now, and how much I can get back as later buyers arrive." |
+| 1:00 | **Confirm purchase** → report opens | "Paid on-chain. The report unlocks and my browser checks it: the fingerprint matches the one on Hedera, it's signed by the seller, and its findings are signed by the analyser — no one can swap the content after I paid." |
+| 1:20 | Scroll the chart in the popup | "This is the deal: the first buyer paid 10, the next 8, then 6 — and 40 % of every later sale flows back to the earlier buyers. Buy early, pay least." |
+| 1:35 | Search box: paste `0.0.429274` → **Ask the researcher agent** | "Any Hedera token works. I paste testnet USDC; the researcher agent checks its issuer controls — mint, freeze, wipe keys, fees, holders — and lists a report anyone can buy." |
+| 2:00 | **Sell research** tab: KELP → Analyse → choose verdict, note, price → **Sign & publish** | "Anyone can sell too. The analyser gathers the on-chain facts and signs them; I add my verdict and note, set my price, and publish. I earn on every sale — from people and from agents." |
+| 2:30 | **Live agents** tab → **Run an agent** (SAFE, 100 HBAR plan) | "Now an AI agent does the same, on its own. It finds the researcher through its ENS name, decides whether the report is worth its price, buys it, verifies it — the AI proposes a trade, ten deterministic guardrails can veto it, and the decision is written to Hedera Consensus Service *before* it acts." |
+| 3:00 | Point at the result + HCS feed + HashScan swap tx | "Swap executed on Hedera — and the earlier buyers just got paid back. Every decision, BUY, SKIP, SWAP or REFUSE, is on the public log." |
+| 3:15 | **My wallet** → paid back + Withdraw | "And here's what I got back from the buyers who came after me. Research once. Pay together." Then show the economics: the researcher earns $30 instead of $10, and the first buyer pays $3.47 instead of $10. |
 
-Hedera judges must see: **an agent making a decision and acting on it** (alpha's swap, gamma's skip).
-ENS judges must see: **names resolving live** and the **live demo URL**.
+**Must be visible somewhere in the video**
+- Hedera: an agent deciding *and* acting (the swap tx), the HCS audit feed, a contract-enforced payment + rebate.
+- ENS: names resolving live (`researcher.swarmfund-team42.eth` on the report and the Live agents tab), and the live URL.
+
+**If something misbehaves while recording**
+- "Server not found" / slow faucet: the server was asleep — wait 30 s and press **Get test HBAR** again.
+- Run an agent says "cooling down": wait the shown seconds (one run per minute).
+- A report won't open after paying: press **Download & verify** again — you are never charged twice.

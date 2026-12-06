@@ -95,6 +95,14 @@ Testnet only: the agent refuses to run on mainnet. Your agent spends at most 25 
 | EXM pool (liquidity unlocked) | [0x97d5bb36476c79FB9e5B61a2D6DAeD440332B4BF](https://hashscan.io/testnet/contract/0x97d5bb36476c79FB9e5B61a2D6DAeD440332B4BF) |
 | SAFE token (clean demo) | [0x166e2AC0FDDf464Ad379B2F520a4b84638f3d1aC](https://hashscan.io/testnet/contract/0x166e2AC0FDDf464Ad379B2F520a4b84638f3d1aC) |
 | SAFE pool (liquidity locked 30 days) | [0xEC5aD6121fE32619c49966F6B0138FbBF0E14Fe4](https://hashscan.io/testnet/contract/0xEC5aD6121fE32619c49966F6B0138FbBF0E14Fe4) |
+| ORBT · Orbit Credits | [token](https://hashscan.io/testnet/contract/0x2599dB0026beE869231d86d86910c5e67bcE4e5D) · [pool](https://hashscan.io/testnet/contract/0x76605991066A21A05C56f626DCe367a9119453BB) |
+| KELP · Kelp Finance | [token](https://hashscan.io/testnet/contract/0x5Ab26e8FE45304cc50D9084beE338014c0431856) · [pool](https://hashscan.io/testnet/contract/0x2687f26b0aA4acD7eBfb665682d40F2ddB3a9FbC) |
+| GHST · Ghost Pool | [token](https://hashscan.io/testnet/contract/0x7F89ebe5F19Fa5a27183D158299168e6377aC51C) · [pool](https://hashscan.io/testnet/contract/0xabE955d44bf98B263af1e52a19f8E86722e92217) |
+| WHALE · Whale Index | [token](https://hashscan.io/testnet/contract/0x128962fD249D4b3ffd6cB7e561c753b60Dd17eAE) · [pool](https://hashscan.io/testnet/contract/0x6b785295f8d556e2c44DF829D02D5F06F8BA674C) |
+| RUGR · Rug Runner | [token](https://hashscan.io/testnet/contract/0x2DB73CEA1b05a81415A3076Fc8215a6394A81E7D) · [pool](https://hashscan.io/testnet/contract/0x0E741D49901e716941EAb0fa56A28A62532d2c23) |
+| MINTY · Mint Machine | [token](https://hashscan.io/testnet/contract/0xE5b0792b0BAEBC1fbfF75c5eC731ee7027729D47) · [pool](https://hashscan.io/testnet/contract/0x6D80678705dBE6D275E8766862a1B35d3893ff51) |
+| DAPE · Degen Ape | [token](https://hashscan.io/testnet/contract/0xdFe42c184Bc82037Debe1e5D9FDa893CBd412f43) · [pool](https://hashscan.io/testnet/contract/0xf3654F780Ba489a711cdE01966B93176ADD03A71) |
+| TPEPE · Turbo Pepe | [token](https://hashscan.io/testnet/contract/0xD034eCE110afd6b09220f5620E4F4BC3b5a00333) · [pool](https://hashscan.io/testnet/contract/0xC4Dd5dd88697dC0CD8Fd449cbA969383C2e981F6) |
 | HCS decision log | [0.0.11755238](https://hashscan.io/testnet/topic/0.0.11755238) |
 | Researcher agent | [0x1D09fDAB90eF632a2AC9e013BD6B22F58aB1dEB4](https://hashscan.io/testnet/account/0x1D09fDAB90eF632a2AC9e013BD6B22F58aB1dEB4) |
 | Trader alpha | [0x963ec5702713bca65A5cA50D4395d3C29B304cD9](https://hashscan.io/testnet/account/0x963ec5702713bca65A5cA50D4395d3C29B304cD9) |
@@ -109,6 +117,7 @@ Testnet only: the agent refuses to run on mainnet. Your agent spends at most 25 
 | Gamma bought the same SAFE report **cheaper** (8 HBAR instead of 10) and swapped | [swap tx](https://hashscan.io/testnet/transaction/0x7d4de0c4f5dcbd3770a74cab3237a0c3276500d293e15eb20c908ea833a0eb21) |
 | Alpha **withdrew its rebate** from later buyers (3.2 HBAR) | [withdraw tx](https://hashscan.io/testnet/transaction/0xae1ca10458854dd9b8a8a9ceffb6769034ed0d784693c15891d0a9a140a17b74) |
 | Gamma **skipped** a report that cost too much for its plan | HCS message #11 |
+| A website visitor's browser wallet bought the EXM report, got the HIGH verdict and verified it (fingerprint ✓ signature ✓) | live at swarmfund.yuen.pro |
 | Every BUY / SKIP / SWAP / REFUSE decision, recorded before acting | [HCS topic 0.0.11755238](https://hashscan.io/testnet/topic/0.0.11755238) |
 
 ## ENS identities (Sepolia)

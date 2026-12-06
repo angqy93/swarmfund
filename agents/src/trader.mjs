@@ -64,15 +64,27 @@ async function main() {
   //    researcher or a website user); prefer the cheapest live report, newest on a tie. Fresh reports only.
   const target = dep.tokens.find((t) => t.symbol === SYMBOL);
   if (!target) throw new Error(`${SYMBOL} has no SwarmFund pool to trade (listed: ${dep.tokens.map((t) => t.symbol).join(", ")})`);
-  const cat = await fetchRetry(`${researcher.url}/reports`);
-  if (!cat.ok) throw new Error(`researcher catalogue failed: ${cat.status} ${await cat.text()}`);
-  const catalogue = await cat.json();
-  const listing = catalogue
-    .filter((r) => String(r.token).toLowerCase() === target.token.toLowerCase() && !r.expired)
-    .filter((r) => Date.now() - Date.parse(r.generatedAt) < policy.maxReportAgeSec * 1000)
-    // Anyone can list a report, so by default an agent only pays sellers with an ENS identity (no spam accounts).
-    .filter((r) => r.verifiedSeller || process.env[`TRADER_${U}_ANY_SELLER`] === "1")
-    .sort((a, b) => a.priceHbar - b.priceHbar || Number(b.reportId) - Number(a.reportId))[0];
+  const pickListing = async () => {
+    const cat = await fetchRetry(`${researcher.url}/reports`);
+    if (!cat.ok) throw new Error(`researcher catalogue failed: ${cat.status} ${await cat.text()}`);
+    return (await cat.json())
+      .filter((r) => String(r.token).toLowerCase() === target.token.toLowerCase() && !r.expired)
+      .filter((r) => Date.now() - Date.parse(r.generatedAt) < policy.maxReportAgeSec * 1000)
+      // Anyone can list a report, so by default an agent only pays sellers with an ENS identity (no spam accounts).
+      .filter((r) => r.verifiedSeller || process.env[`TRADER_${U}_ANY_SELLER`] === "1")
+      .sort((a, b) => a.priceHbar - b.priceHbar || Number(b.reportId) - Number(a.reportId))[0];
+  };
+  let listing = await pickListing();
+  if (!listing) {
+    // Nothing fresh to buy: commission new research from the researcher (it publishes, then we can buy).
+    log(AGENT, `no fresh report for ${SYMBOL} — asking ${researcherName} to research it now`);
+    const rq = await fetchRetry(`${researcher.url}/research/request`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: target.token }),
+    }, { tries: 2, waitMs: 3000 });
+    if (!rq.ok) throw new Error(`research request failed: ${rq.status} ${await rq.text()}`);
+    log(AGENT, `${researcherName} published report #${(await rq.json()).reportId} for ${SYMBOL}`);
+    listing = await pickListing();
+  }
   if (!listing) throw new Error(`no fresh report for ${SYMBOL} at ${researcher.url}`);
   const id = listing.reportId;
   const decisionKey = `${id}:${SYMBOL}`;
