@@ -1,0 +1,19 @@
+{
+  "name": "@swarmfund/agents",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "researcher": "node src/researcher.mjs",
+    "trader": "node src/trader.mjs",
+    "withdraw": "node src/withdraw.mjs",
+    "setup:ens": "node scripts/setup-ens.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "ethers": "^6.13.0",
+    "@hashgraph/sdk": "^2.60.0",
+    "dotenv": "^16.4.0",
+    "express": "^4.21.0"
+  }
+}

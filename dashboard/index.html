@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- TODO (Member C · tasks C1–C3) — Live demo page. Static: no build step, deploy as-is. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SwarmFund — Research once. Pay together.</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+  <header>
+    <h1>SwarmFund</h1>
+    <p class="tagline">Research once. Pay together.</p>
+  </header>
+
+  <!-- 1. Economics cards: researcher revenue · rebates distributed · buyers · first buyer savings -->
+  <section id="economics"></section>
+
+  <!-- 2. Reports table: per report → token, risk, price now, buyers, each buyer's paid / rebate / net cost -->
+  <section id="reports"></section>
+
+  <!-- 3. Live agent feed from HCS: REPORT_PUBLISHED / DECISION / OUTCOME messages with HashScan links -->
+  <section id="feed"></section>
+
+  <!-- 4. ENS agent cards: resolved live from Sepolia (address, role, url, hedera-evm, marketplace) -->
+  <section id="agents"></section>
+
+  <script src="app.js"></script>
+</body>
+</html>

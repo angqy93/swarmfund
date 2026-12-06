@@ -1,0 +1,80 @@
+# SwarmFund — Team Task Tracker
+
+**Deadline: 7 Dec 2026, 1:00 AM MYT** (ETHGlobal Agentic Markets)
+**Rule: if something isn't working by 9 PM, cut it.**
+
+Start here: read `STRUCTURE.md`, then the `README.md` inside your own folder.
+
+How to use this file:
+- Put your name in the Owner column. Change status: `⬜ todo` → `🔄 doing` → `✅ done` (or `❌ cut`).
+- Pull before you edit, commit small: `git pull --rebase && git commit -am "tasks: A3 done" && git push`.
+- Blocked? Write it under **Blockers** at the bottom so others see it.
+
+| Member | Area | Name |
+|---|---|---|
+| A | Blockchain & Hedera (contracts, deploy, HCS) | _________ |
+| B | Agents & ENS (agents, LLM, ENS records) | _________ |
+| C | Dashboard, demo & submission | _________ |
+
+---
+
+## 🔴 Critical path (in this order)
+1. A1–A4: contracts on Hedera testnet + agent wallets + HCS topic
+2. B1–B3: ENS names resolving, researcher publishes reports
+3. B4: **one real autonomous swap** + one refusal (this is what qualifies us for Hedera)
+4. C1–C3: live dashboard URL (this is what qualifies us for ENS)
+5. C4–C7: video + submission
+
+---
+
+## Member A — Blockchain & Hedera
+| # | Task | Status | Target (MYT) | Notes |
+|---|---|---|---|---|
+| A0 | Get Hedera testnet account (portal.hedera.com, **ECDSA** key) + put ID/key in `.env` | ⬜ | 10:00 | Share the HBAR with B/C wallets as needed |
+| A1 | From repo root: `npm install`, `npm run compile`, `npm test` (8 contract + 13 agent tests pass) | ⬜ | 10:15 | Compiler download fails? `USE_SOLCJS=1` (PowerShell: `$env:USE_SOLCJS=1`) |
+| A2 | Write `contracts/scripts/deploy-hedera.cjs` (spec in file header): deploy marketplace, EXM (mint kept, holder-concentrated, **unlocked** pool), SAFE (mint renounced, distributed holders, **locked** pool), add ~20 HBAR liquidity per pool, write `shared/deployments/hedera-testnet.json` + `dashboard/config.js` | ⬜ | 11:30 | Value in txs is **weibar** (HBAR × 1e18); contract sees **tinybar** (× 1e8). See `contracts/README.md` |
+| A3 | Write `contracts/scripts/setup-agents.mjs`: generate researcher + alpha/beta/gamma wallets, fund each (~40 HBAR) from operator → `.env.agents` | ⬜ | 12:00 | Sending HBAR to a new EVM address auto-creates the account |
+| A4 | Write `contracts/scripts/create-hcs-topic.mjs` using `agents/src/lib/hcs.mjs` → topic ID into `shared/deployments` | ⬜ | 12:15 | |
+| A5 | Verify everything on HashScan; paste contract links into README | ⬜ | 12:30 | |
+| A6 | Help B run the full flow on testnet; fix gas/units issues | ⬜ | 13:00–17:00 | |
+| A7 | (Optional) SaucerSwap swap if a testnet pool has real liquidity | ⬜ | only if ahead | Don't start after 18:00 |
+
+## Member B — Agents & ENS
+| # | Task | Status | Target (MYT) | Notes |
+|---|---|---|---|---|
+| B0 | Get Sepolia ETH (faucet) + register a `.eth` name on Sepolia at app.ens.domains | ⬜ | 10:30 | Faucets are slow — start first |
+| B0b | Get an LLM API key (`ANTHROPIC_API_KEY`) | ⬜ | 10:30 | Without it: `AI_MODE=rules` (labelled rules-only) |
+| B1 | Write `agents/scripts/setup-ens.mjs` (spec in file header): subnames `researcher.` `alpha.` `beta.` `gamma.` + text records (`url`, `com.swarmfund.role`, `com.swarmfund.hedera-evm`, `com.swarmfund.marketplace`, `com.swarmfund.hcs-topic`) | ⬜ | 13:00 | Names must resolve; no hard-coded values (ENS rule) |
+| B2 | Run researcher: `npm run researcher -- --publish` → reports for EXM + SAFE published on-chain | ⬜ | 14:00 | Needs A2–A4 done |
+| B3 | Expose researcher publicly (e.g. `npx localtunnel --port 8787` or deploy to Render) and put URL in ENS `url` record | ⬜ | 14:30 | |
+| B4 | **Run traders** (`npm run trader -- --agent alpha --token SAFE` …): `alpha --token SAFE` → SWAP ✅ ; `beta --token EXM` → REFUSE ✅ ; `gamma --token SAFE` → buys cheaper + alpha gets rebate | ⬜ | 16:00 | Hedera qualifier — do it early |
+| B5 | Rebate withdrawal: `npm run withdraw -- --key TRADER_ALPHA_KEY` | ⬜ | 16:15 | Shows the economics on-chain |
+| B6 | Unit tests for guardrails + risk scoring | ✅ | — | `agents/test/guardrails.test.mjs`, 13 passing |
+
+## Member C — Dashboard, demo & submission
+| # | Task | Status | Target (MYT) | Notes |
+|---|---|---|---|---|
+| C1 | Build `dashboard/` (skeleton + instructions already in `app.js`): economics cards, report table (buyers, price paid, rebates, net cost), live agent feed from HCS mirror node, ENS profile cards | ⬜ | 15:00 | Start with mock layout, plug in `config.js` when A2 is done |
+| C2 | Read data live: marketplace events (Hashio RPC), HCS messages (mirror node `/api/v1/topics/{id}/messages`), ENS (Sepolia RPC) | ⬜ | 17:00 | Must be **real data**, no hard-coded results |
+| C3 | Deploy dashboard publicly (Vercel / Netlify / GitHub Pages) → **live demo URL** | ⬜ | 18:00 | Required by ENS track |
+| C4 | Finish `README.md`: problem, solution, economics table, architecture, sponsor integrations with file/line links, HashScan links, setup | ⬜ | 20:00 | |
+| C5 | Complete `AI_USAGE.md` (template exists) | ⬜ | 20:30 | ETHGlobal requirement |
+| C6 | Record demo video (≤4 min) following `docs/demo-script.md`: problem → 3 agents buy → prices fall + rebates → SAFE swap executes → EXM refused → HCS log → ENS profile | ⬜ | 22:30 | Hedera needs: agent making a decision and acting on it |
+| C7 | Go through `docs/submission-checklist.md`, then submit on ETHGlobal: select **Hedera (Smartest DeFi Agent)** + **ENS** (+ Uniswap only if built) | ⬜ | 00:00 | 1 hour buffer before deadline |
+
+---
+
+## ✅ Already done
+- Project structure, per-folder READMEs, `docs/` (architecture, pitch, demo script, submission checklist)
+- Contracts: `SwarmFundMarketplace.sol`, `TestToken.sol`, `MiniAMM.sol` — 8/8 tests passing; ABIs exported to `shared/abi/`
+- Agents written (not yet run on testnet): researcher, trader, withdraw + libs (ENS, HCS, research, AI, guardrails, venue)
+- Agent unit tests: 13/13 passing
+- TODO scripts have full specs in their headers: `deploy-hedera.cjs`, `setup-agents.mjs`, `create-hcs-topic.mjs`, `setup-ens.mjs`, `dashboard/app.js`
+
+## 🚧 Blockers
+- _(write here: what's blocked, who can unblock it)_
+
+## 📝 Decisions log
+- Tracks: Hedera Smartest DeFi Agent + ENS. Uniswap optional. Bloxchain / x402 / MCP dropped.
+- Swap venue: own MiniAMM pools on Hedera testnet (SaucerSwap testnet liquidity is unreliable).
+- LLM proposes, deterministic guardrails decide. Decision is written to HCS **before** any trade.

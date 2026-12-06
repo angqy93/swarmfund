@@ -1,0 +1,22 @@
+{
+  "name": "swarmfund",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Research once. Pay together. Agent cost-sharing marketplace on Hedera + ENS",
+  "license": "MIT",
+  "workspaces": [
+    "contracts",
+    "agents"
+  ],
+  "scripts": {
+    "test": "npm run test -w contracts && npm run test -w agents",
+    "compile": "npm run compile -w contracts",
+    "deploy": "npm run deploy -w contracts",
+    "setup:agents": "npm run setup:agents -w contracts",
+    "setup:hcs": "npm run setup:hcs -w contracts",
+    "setup:ens": "npm run setup:ens -w agents",
+    "researcher": "npm run researcher -w agents --",
+    "trader": "npm run trader -w agents --",
+    "withdraw": "npm run withdraw -w agents --"
+  }
+}
