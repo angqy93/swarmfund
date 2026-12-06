@@ -8,14 +8,64 @@
   "hcsTopic": "0.0.11755238",
   "tokens": [
     {
+      "name": "Example Moon",
       "symbol": "EXM",
       "token": "0x070686fdb12d00F98E87c531cc6EF57ef8479631",
       "pool": "0x97d5bb36476c79FB9e5B61a2D6DAeD440332B4BF"
     },
     {
+      "name": "Safe Coin",
       "symbol": "SAFE",
       "token": "0x166e2AC0FDDf464Ad379B2F520a4b84638f3d1aC",
       "pool": "0xEC5aD6121fE32619c49966F6B0138FbBF0E14Fe4"
+    },
+    {
+      "symbol": "ORBT",
+      "name": "Orbit Credits",
+      "token": "0x2599dB0026beE869231d86d86910c5e67bcE4e5D",
+      "pool": "0x76605991066A21A05C56f626DCe367a9119453BB"
+    },
+    {
+      "symbol": "KELP",
+      "name": "Kelp Finance",
+      "token": "0x5Ab26e8FE45304cc50D9084beE338014c0431856",
+      "pool": "0x2687f26b0aA4acD7eBfb665682d40F2ddB3a9FbC"
+    },
+    {
+      "symbol": "GHST",
+      "name": "Ghost Pool",
+      "token": "0x7F89ebe5F19Fa5a27183D158299168e6377aC51C",
+      "pool": "0xabE955d44bf98B263af1e52a19f8E86722e92217"
+    },
+    {
+      "symbol": "WHALE",
+      "name": "Whale Index",
+      "token": "0x128962fD249D4b3ffd6cB7e561c753b60Dd17eAE",
+      "pool": "0x6b785295f8d556e2c44DF829D02D5F06F8BA674C"
+    },
+    {
+      "symbol": "RUGR",
+      "name": "Rug Runner",
+      "token": "0x2DB73CEA1b05a81415A3076Fc8215a6394A81E7D",
+      "pool": "0x0E741D49901e716941EAb0fa56A28A62532d2c23"
+    },
+    {
+      "symbol": "MINTY",
+      "name": "Mint Machine",
+      "token": "0xE5b0792b0BAEBC1fbfF75c5eC731ee7027729D47",
+      "pool": "0x6D80678705dBE6D275E8766862a1B35d3893ff51"
+    },
+    {
+      "symbol": "DAPE",
+      "name": "Degen Ape",
+      "token": "0xdFe42c184Bc82037Debe1e5D9FDa893CBd412f43",
+      "pool": "0xf3654F780Ba489a711cdE01966B93176ADD03A71"
+    },
+    {
+      "symbol": "TPEPE",
+      "name": "Turbo Pepe",
+      "token": "0xD034eCE110afd6b09220f5620E4F4BC3b5a00333",
+      "pool": "0xC4Dd5dd88697dC0CD8Fd449cbA969383C2e981F6"
     }
   ]
 }

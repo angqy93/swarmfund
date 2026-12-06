@@ -29,6 +29,8 @@ function writeDashboardConfig(dep) {
     hcsTopic: dep.hcsTopic,
     tokens: dep.tokens,
     ensNames,
+    // Fallback only: the website finds the researcher server through its ENS `url` record first.
+    ...(process.env.RESEARCHER_PUBLIC_URL?.startsWith("https://") ? { researcherUrl: process.env.RESEARCHER_PUBLIC_URL } : {}),
   };
   fs.writeFileSync(
     DASHBOARD_CONFIG,

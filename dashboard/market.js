@@ -24,7 +24,8 @@ const MARKET_ABI = [
 ];
 
 const S = {
-  reports: [], hcs: [], ens: new Map(), base: null, loaded: false,
+  // ENS (resolved in app.js) is the source of truth; config's URL only bridges the first seconds after load.
+  reports: [], hcs: [], ens: new Map(), base: cfg.researcherUrl ?? null, loaded: false,
   wallet: null, provider: null, balance: null, earnings: 0n,
   detail: null, // token address / symbol open in the dialog
   draft: null,
@@ -64,8 +65,15 @@ const refreshChain = () => window.dispatchEvent(new Event("sf:refresh"));
 const errText = (e) => e?.shortMessage || e?.reason || e?.info?.error?.message || e?.message || String(e);
 
 // ------------------------------------------------------------------ server (researcher agent, found on ENS)
+/** The server's address comes from ENS (Sepolia), which can take a few seconds after the page loads. */
+async function waitForBase(ms = 45_000) {
+  const until = Date.now() + ms;
+  while (!S.base && Date.now() < until) await new Promise((ok) => setTimeout(ok, 500));
+  return S.base;
+}
+
 async function api(path, { method = "GET", body, timeoutMs = 90_000 } = {}) {
-  if (!S.base) throw new Error("Marketplace server not found on ENS yet — try again in a few seconds");
+  if (!(await waitForBase())) throw new Error("Marketplace server not found on ENS yet — try again in a few seconds");
   const r = await fetch(`${S.base}${path}`, {
     method,
     headers: { "content-type": "application/json", "bypass-tunnel-reminder": "1" },
@@ -113,7 +121,7 @@ async function createWallet() {
   try { localStorage.setItem(KEY_STORE, w.privateKey); } catch { toast("Your browser blocks storage — the wallet will be lost on reload.", "bad"); }
   S.wallet = new ethers.Wallet(w.privateKey, await provider().catch(() => null));
   renderAll();
-  toast(`Wallet created: <span class="mono">${short(w.address)}</span>. Getting you some test HBAR…`);
+  toast(`Wallet created: <span class="mono">${short(w.address)}</span>`, "ok");
   await faucet();
   return S.wallet;
 }
@@ -127,9 +135,12 @@ async function needWallet() {
   return createWallet();
 }
 
+const FAUCET_DONE = "sf.faucet.v1";
 async function faucet() {
   try {
-    const r = await api("/faucet", { method: "POST", body: { address: me() } });
+    toast("Getting you test HBAR… (the server may need ~30 s to wake up)");
+    const r = await api("/faucet", { method: "POST", body: { address: me() }, timeoutMs: 120_000 });
+    try { localStorage.setItem(FAUCET_DONE, me()); } catch { /* */ }
     toast(`Received <b>${r.amountHbar} test HBAR</b>, <a href="${txUrl(r.tx)}" target="_blank" rel="noopener">tx</a>`, "ok");
   } catch (e) {
     toast(`Faucet: ${esc(errText(e))}. You can also get free test HBAR at <a href="https://portal.hedera.com" target="_blank" rel="noopener">portal.hedera.com</a>.`, "bad");
