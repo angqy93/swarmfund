@@ -414,3 +414,4 @@ details summary { cursor: pointer; color: var(--muted); }
 .opt > span { flex: 1; }
 .opt-price { font-family: var(--mono); white-space: nowrap; }
 .choose { scroll-margin-top: 80px; }
+.wallet-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

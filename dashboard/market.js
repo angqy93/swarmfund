@@ -11,7 +11,8 @@ const $ = (id) => document.getElementById(id);
 const TINY = 100_000_000n;          // tinybar per HBAR (contract units)
 const WEIBAR_PER_TINYBAR = 10_000_000_000n; // tx value through the JSON-RPC relay
 const KEY_STORE = "sf.wallet.v1";
-const REPORT_CACHE = "sf.reports.v1";
+const REPORT_CACHE = "sf.reports.v1"; // + ":" + address — reports you unlocked, per wallet
+const SAVED = "sf.wallets.v1";        // wallets you disconnected from, kept in this browser so you can reconnect
 const MARKET_ABI = [
   "function buy(uint256 reportId) payable",
   "function publishReport(bytes32 contentHash, uint256 initialPrice, uint256 minPrice, uint256 priceStep, uint64 expiresAt, string uri) returns (uint256)",
@@ -128,14 +129,13 @@ async function loadWallet() {
   try { key = localStorage.getItem(KEY_STORE); } catch { /* private mode */ }
   if (!key) return null;
   try { S.wallet = new ethers.Wallet(key, await provider()); } catch { S.wallet = new ethers.Wallet(key); }
+  loadCache();
   return S.wallet;
 }
 
 async function createWallet() {
   const w = ethers.Wallet.createRandom();
-  try { localStorage.setItem(KEY_STORE, w.privateKey); } catch { toast("Your browser blocks storage — the wallet will be lost on reload.", "bad"); }
-  S.wallet = new ethers.Wallet(w.privateKey, await provider().catch(() => null));
-  renderAll();
+  await useWallet(w.privateKey);
   toast(`Wallet created: <span class="mono">${short(w.address)}</span>`, "ok");
   await faucet();
   return S.wallet;
@@ -187,8 +187,42 @@ async function send(label, fn) {
 }
 
 // ------------------------------------------------------------------ reports you own
-const cache = (() => { try { return JSON.parse(localStorage.getItem(REPORT_CACHE) || "{}"); } catch { return {}; } })();
-const saveCache = () => { try { localStorage.setItem(REPORT_CACHE, JSON.stringify(cache)); } catch { /* full */ } };
+const cache = {};
+const cacheKey = () => `${REPORT_CACHE}:${(me() ?? "none").toLowerCase()}`;
+const saveCache = () => { if (me()) try { localStorage.setItem(cacheKey(), JSON.stringify(cache)); } catch { /* full */ } };
+function loadCache() {
+  Object.keys(cache).forEach((k) => delete cache[k]);
+  if (!me()) return;
+  try { Object.assign(cache, JSON.parse(localStorage.getItem(cacheKey()) || "{}")); } catch { /* */ }
+}
+const savedWallets = () => { try { return JSON.parse(localStorage.getItem(SAVED) || "[]"); } catch { return []; } };
+const setSaved = (list) => { try { localStorage.setItem(SAVED, JSON.stringify(list)); } catch { /* */ } };
+
+/** Switch the active wallet (null = disconnected). The key never leaves this browser. */
+async function useWallet(key) {
+  if (key) {
+    try { localStorage.setItem(KEY_STORE, key); } catch { /* */ }
+    S.wallet = new ethers.Wallet(key, await provider().catch(() => null));
+    setSaved(savedWallets().filter((w) => w.address !== S.wallet.address)); // active, so not in the "reconnect" list
+  } else {
+    try { localStorage.removeItem(KEY_STORE); } catch { /* */ }
+    S.wallet = null;
+  }
+  S.balance = null; S.earnings = 0n; S.choose = null;
+  loadCache();
+  renderAll();
+  if (S.wallet) refreshBalance();
+}
+
+function disconnect() {
+  if (!S.wallet) return;
+  const list = savedWallets().filter((w) => w.address !== S.wallet.address);
+  list.unshift({ address: S.wallet.address, key: S.wallet.privateKey, at: new Date().toISOString() });
+  setSaved(list.slice(0, 10));
+  const was = S.wallet.address;
+  useWallet(null);
+  toast(`Disconnected <span class="mono">${short(was)}</span>. Reconnect any time from My wallet.`);
+}
 const owned = () => new Set([
   ...Object.keys(cache),
   ...S.reports.filter((r) => isMe(r.researcher) || r.buyers.some((b) => isMe(b.buyer))).map((r) => String(r.reportId)),
@@ -601,7 +635,7 @@ function renderSellMine() {
 // ------------------------------------------------------------------ wallet tab + chip
 function renderChip() {
   const c = $("wallet-chip");
-  if (!me()) { c.textContent = "Create wallet"; c.classList.remove("has"); return; }
+  if (!me()) { c.textContent = savedWallets().length ? "Connect wallet" : "Create wallet"; c.classList.remove("has"); return; }
   c.classList.add("has");
   c.innerHTML = `<span class="mono">${short(me())}</span> <b>${S.balance === null ? "…" : fmtH(S.balance)}</b> HBAR`;
 }
@@ -612,7 +646,9 @@ function renderWallet() {
     el.innerHTML = `<div class="card wallet-empty">
       <h2 id="wallet-title">Your SwarmFund wallet</h2>
       <p class="muted">A Hedera testnet wallet that lives in this browser. You get free test HBAR to buy and sell research — nothing to install, no real money.</p>
-      <button class="btn btn-gold" data-create>Create my wallet</button>
+      <button class="btn btn-gold" data-create>Create a new wallet</button>
+      ${savedWallets().length ? `<h3>Reconnect</h3>${savedWallets().map((w) => `<div class="mine"><span class="mono">${esc(w.address)}</span>
+        <span class="rep-actions"><button class="btn btn-sm btn-gold" data-reconnect="${esc(w.address)}">Connect</button><button class="btn btn-sm btn-danger" data-remove="${esc(w.address)}">Remove</button></span></div>`).join("")}` : ""}
       <details class="small"><summary>I already have a key</summary>
         <form id="import-form" class="row"><input id="import-key" type="password" placeholder="0x… private key (testnet only)" autocomplete="off"><button class="btn">Import</button></form></details>
     </div>`;
@@ -623,7 +659,7 @@ function renderWallet() {
   const net = a.paid - a.rebates;
   el.innerHTML = `<div class="wallet-grid">
     <div class="card">
-      <h2 id="wallet-title">My wallet</h2>
+      <div class="wallet-top"><h2 id="wallet-title">My wallet</h2><button class="btn btn-sm" data-disconnect>Disconnect</button></div>
       <p class="mono addr">${esc(me())} <button class="btn btn-sm" data-copy="${esc(me())}">Copy</button></p>
       <p class="big"><b>${S.balance === null ? "…" : fmtH(S.balance)}</b> HBAR <span class="muted small">testnet</span></p>
       <div class="rep-actions">
@@ -638,7 +674,7 @@ function renderWallet() {
       <hr>
       <details class="small"><summary>Key &amp; safety</summary>
         <p class="muted">Your key is stored only in this browser. Testnet only — never put real funds here.</p>
-        <div class="rep-actions"><button class="btn btn-sm" data-reveal>Show private key</button><button class="btn btn-sm btn-danger" data-forget>Forget this wallet</button></div>
+        <div class="rep-actions"><button class="btn btn-sm" data-reveal>Show private key</button><button class="btn btn-sm btn-danger" data-forget>Delete this wallet from this browser</button></div>
         <p id="key-out" class="mono small key-out"></p></details>
     </div>
     <div class="card">
@@ -668,7 +704,7 @@ async function withdraw(btn) {
 
 // ------------------------------------------------------------------ one click handler for everything
 document.addEventListener("click", (ev) => {
-  const t = ev.target.closest("[data-buy],[data-open],[data-request],[data-unlock],[data-sell],[data-create],[data-faucet],[data-withdraw],[data-copy],[data-reveal],[data-forget],[data-close],[data-cancel],#wallet-chip");
+  const t = ev.target.closest("[data-buy],[data-open],[data-request],[data-unlock],[data-sell],[data-create],[data-faucet],[data-withdraw],[data-copy],[data-reveal],[data-forget],[data-close],[data-cancel],[data-disconnect],[data-reconnect],[data-remove],#wallet-chip");
   if (!t) return;
   const d = t.dataset;
   if (d.buy) { ev.stopPropagation(); return chooseReport(d.buy); }
@@ -682,14 +718,21 @@ document.addEventListener("click", (ev) => {
   if ("withdraw" in d) return withdraw(t);
   if (d.copy) { navigator.clipboard?.writeText(d.copy); return toast("Address copied"); }
   if ("reveal" in d) { $("key-out").textContent = S.wallet.privateKey; return; }
+  if ("disconnect" in d) return disconnect();
+  if (d.reconnect) { const w = savedWallets().find((x) => x.address === d.reconnect); return w && useWallet(w.key); }
+  if (d.remove) {
+    if (!confirm("Remove this wallet from this browser? Without its private key it can't be recovered.")) return;
+    setSaved(savedWallets().filter((x) => x.address !== d.remove));
+    try { localStorage.removeItem(`${REPORT_CACHE}:${d.remove.toLowerCase()}`); } catch { /* */ }
+    return renderWallet();
+  }
   if ("forget" in d) {
-    if (!confirm("Forget this wallet? Copy the private key first if it holds anything — this can't be undone.")) return;
-    try { localStorage.removeItem(KEY_STORE); localStorage.removeItem(REPORT_CACHE); } catch { /* */ }
-    S.wallet = null; S.balance = null; Object.keys(cache).forEach((k) => delete cache[k]);
-    renderAll(); return;
+    if (!confirm("Delete this wallet from this browser? Copy the private key first if it holds anything — this can't be undone.")) return;
+    try { localStorage.removeItem(cacheKey()); } catch { /* */ }
+    return useWallet(null);
   }
   if ("close" in d) { S.choose = null; return $("detail").close(); }
-  if (t.id === "wallet-chip") { location.hash = "#wallet"; if (!me()) createWallet(); }
+  if (t.id === "wallet-chip") { location.hash = "#wallet"; if (!me() && !savedWallets().length) createWallet(); }
 });
 document.addEventListener("keydown", (ev) => {
   const tr = ev.target.closest?.("tr.mrow");
@@ -700,8 +743,7 @@ document.addEventListener("submit", (ev) => {
   ev.preventDefault();
   try {
     const w = new ethers.Wallet($("import-key").value.trim());
-    localStorage.setItem(KEY_STORE, w.privateKey);
-    loadWallet().then(() => { renderAll(); refreshBalance(); });
+    useWallet(w.privateKey);
   } catch { toast("That isn't a valid private key.", "bad"); }
 });
 $("detail").addEventListener("click", (ev) => { if (ev.target === $("detail")) $("detail").close(); }); // click outside
