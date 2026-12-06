@@ -66,10 +66,7 @@
           <h2>Tokens <span id="market-count" class="count-note">…</span></h2>
           <p class="hint">🔒 Verdicts unlock when you buy. Prices fall with every buyer.</p>
         </div>
-        <div class="table-wrap"><table class="market">
-          <thead><tr><th scope="col">Token</th><th scope="col">Research by</th><th scope="col" class="num">Buyers</th><th scope="col" class="num">Next buyer pays</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
-          <tbody id="market-rows"><tr><td colspan="5"><div class="skeleton"></div></td></tr></tbody>
-        </table></div>
+        <div id="market-rows" class="tgrid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
       </div>
     </section>
 
@@ -237,8 +234,7 @@
   <dialog id="detail" class="detail" aria-labelledby="detail-title">
     <div class="detail-head">
       <h2 id="detail-title" tabindex="-1">Token</h2>
-      <div class="detail-actions"><button class="btn btn-sm" type="button" data-share>Copy link</button>
-      <button class="x" type="button" data-close aria-label="Close">×</button></div>
+      <button class="x" type="button" data-close aria-label="Close">×</button>
     </div>
     <div id="detail-body"></div>
   </dialog>

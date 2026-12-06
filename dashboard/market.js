@@ -308,22 +308,21 @@ function renderMarket() {
     const mine = row.mine[0];
     const key = esc(row.token ?? row.symbol);
     const c = mine && cache[mine.reportId];
-    const seller = row.best ? `${who(row.best.researcher, true)}${row.sellers > 1 ? `<span class="muted small"> +${row.sellers - 1} more</span>` : ""}` : `<span class="muted">no report yet</span>`;
-    // One clear action per row: open what you own, buy the best report, or ask for one.
-    const action = mine ? `<button class="btn btn-sm" data-open="${key}">${c ? riskBadge(c.report.riskLevel) : ""} Open report</button>`
-      : row.best ? `<button class="btn btn-sm btn-gold" data-buy="${esc(row.best.reportId)}">🔒 Unlock</button>`
+    const b = row.best;
+    const fell = b ? Number(b.p0 - b.currentPrice) : 0, span = b ? Number(b.p0 - b.pMin) || 1 : 1;
+    const corner = c ? riskBadge(c.report.riskLevel) : mine ? `<span class="tag tag-ok">yours</span>` : b ? `<span class="locked">🔒</span>` : "";
+    const action = mine ? `<button class="btn btn-sm" data-open="${key}">Open report</button>`
+      : b ? `<button class="btn btn-sm btn-gold" data-buy="${esc(b.reportId)}">Buy report</button>`
       : `<button class="btn btn-sm" data-request="${key}">Request report</button>`;
-    const p0 = row.best ? Number(row.best.p0) : 0, now = row.best ? Number(row.best.currentPrice) : 0;
-    const price = row.best
-      ? `<b class="price">${hbar(row.best.currentPrice)}</b> <span class="muted small">HBAR</span>${now < p0 ? `<br><span class="small was">first buyer paid ${hbar(row.best.p0)}</span>` : `<br><span class="small muted">be the first buyer</span>`}`
-      : `<span class="muted">—</span>`;
-    return `<tr class="mrow" data-open="${key}" tabindex="0">
-      <td><div class="tok"><span class="tok-sym">${esc(row.symbol)}</span><span class="muted">${esc(row.name)}</span>${row.tradable ? "" : `<span class="tag">research only</span>`}</div></td>
-      <td>${seller}</td>
-      <td class="num">${row.buyers || `<span class="muted">0</span>`}</td>
-      <td class="num">${price}</td>
-      <td class="act-cell">${action}</td></tr>`;
-  }).join("") || `<tr><td colspan="5" class="muted">No tokens yet.</td></tr>`;
+    return `<article class="tcard" data-open="${key}" tabindex="0" aria-label="${esc(row.symbol)} ${esc(row.name)}">
+      <header><div><span class="tok-sym">${esc(row.symbol)}</span><span class="muted"> ${esc(row.name)}</span></div>${corner}</header>
+      ${b ? `<div class="tprice"><b>${hbar(b.currentPrice)}</b><span>HBAR · buyer #${b.nextPurchase} pays</span></div>
+        <div class="tbar" title="Price falls from ${hbar(b.p0)} to ${hbar(b.pMin)} HBAR"><span style="width:${Math.max(4, Math.round((fell / span) * 100))}%"></span></div>
+        <p class="small muted">${row.buyers ? `${row.buyers} bought · first paid ${hbar(b.p0)}, got some back` : `Be the first — earn back up to ${hbar(b.currentPrice)} HBAR`}</p>`
+      : `<div class="tprice none"><span>No report for sale yet</span></div><p class="small muted">Ask the researcher agent to check it.</p>`}
+      <footer><span class="small">${b ? who(b.researcher, true) : row.tradable ? `<span class="muted">agents can trade it</span>` : `<span class="tag">research only</span>`}</span>${action}</footer>
+    </article>`;
+  }).join("") || `<p class="muted">No tokens yet.</p>`;
 }
 
 /** Quick picks under the Sell form, so nobody has to know a symbol by heart. */
@@ -359,66 +358,86 @@ function scheduleText(r) {
   return `next buyers pay ${next.join(" → ")} HBAR`;
 }
 
+const CHECKS = [
+  ["Can the issuer mint more or freeze you?", "mint / freeze / wipe controls"],
+  ["Who holds the supply?", "largest holder, number of holders"],
+  ["Can the liquidity be pulled?", "pool size and lock"],
+  ["Verdict and reasoning", "LOW / MEDIUM / HIGH, in plain words"],
+];
+
 function renderDetail() {
   if (String(S.detail ?? "").startsWith("seller:")) return renderSeller(S.detail.slice(7));
   const row = findRow(S.detail);
   if (!row) { $("detail-body").innerHTML = `<p class="muted">Token not found.</p>`; return; }
+  const key = esc(row.token ?? row.symbol);
   $("detail-title").innerHTML = `${esc(row.symbol)} <span class="muted">${esc(row.name)}</span>`;
   const own = owned();
-  // Hidden: expired, or content the host can no longer deliver (even if you own it — there's nothing to open).
   const usable = (r) => Boolean(cache[r.reportId]) || (isHosted(r.reportId) && (own.has(String(r.reportId)) || !r.expired));
-  const all = [...row.reports].sort((a, b) => (usable(b) - usable(a)) || Number(b.reportId) - Number(a.reportId));
-  const reports = all.filter(usable);
-  const hidden = all.length - reports.length;
-  const items = reports.map((r) => {
-    const mine = own.has(String(r.reportId));
-    const myBuy = r.buyers.find((b) => isMe(b.buyer));
-    const c = cache[r.reportId];
-    return `<article class="rep ${r.expired ? "rep-expired" : ""}">
-      <header>
-        <div><b>Report #${esc(r.reportId)}</b> by ${who(r.researcher, true)} <span class="muted small">· ${esc(ago(r.at))}</span></div>
-        <div>${c ? riskBadge(c.report.riskLevel) : mine ? "" : lock}</div>
-      </header>
-      <p class="muted small">${[
-        `${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"}`, `seller earned ${hbar(r.researcherRevenue)} HBAR`,
-        r.expired ? "<b>expired</b>" : scheduleText(r),
-        myBuy ? `you paid ${hbar(myBuy.paid)}, got back <b class="green">${hbar(myBuy.rebates)}</b>` : "",
-      ].filter(Boolean).join(" · ")}</p>
-      <div class="rep-actions">
-        ${mine ? `<button class="btn btn-sm ${c ? "" : "btn-gold"}" data-unlock="${esc(r.reportId)}">${c ? "Show report" : "Download & verify"}</button>
-`
-          : r.expired ? "" : !isHosted(r.reportId) ? `<span class="muted small">no longer available from its host</span>`
-          : `<button class="btn btn-sm btn-gold" data-buy="${esc(r.reportId)}">Buy for ${hbar(r.currentPrice)} HBAR</button>`}
-        ${r.tx ? `<a class="tx" href="${txUrl(r.tx)}" target="_blank" rel="noopener">on HashScan ↗</a>` : ""}
-      </div>
-      ${miniChart(r)}
-      <div class="rep-body" id="rep-${esc(r.reportId)}">${c ? reportView(c) : ""}</div>
-    </article>`;
-  }).join("");
+  const reports = [...row.reports].filter(usable).sort((a, b) => Number(b.reportId) - Number(a.reportId));
+  const mineList = reports.filter((r) => own.has(String(r.reportId)));
   const buyable = reports.filter((r) => !own.has(String(r.reportId)) && !r.expired && isHosted(r.reportId) && !isMe(r.researcher))
     .sort((a, b) => (S.verified.has(String(b.researcher).toLowerCase()) - S.verified.has(String(a.researcher).toLowerCase()))
       || (a.currentPrice < b.currentPrice ? -1 : a.currentPrice > b.currentPrice ? 1 : Number(b.reportId) - Number(a.reportId)));
+  const best = buyable[0];
+  const tokenLine = row.token ? `<a class="mono" href="https://hashscan.io/testnet/${row.tradable ? "contract" : "token"}/${esc(row.token)}" target="_blank" rel="noopener">${esc(short(row.token))} ↗</a>` : "";
+
+  // 1. Reports you own come first: that's what you came back for.
+  const yours = mineList.map((r) => {
+    const c = cache[r.reportId], myBuy = r.buyers.find((b) => isMe(b.buyer));
+    return `<article class="rep rep-mine">
+      <header><div><b>Your report</b> by ${who(r.researcher, true)} <span class="muted small">· #${esc(r.reportId)}</span></div>${c ? riskBadge(c.report.riskLevel) : ""}</header>
+      ${myBuy ? `<p class="small">You paid ${hbar(myBuy.paid)} HBAR and have been paid back <b class="green">${hbar(myBuy.rebates)}</b> so far (${r.buyers.length - myBuy.number} buyer${r.buyers.length - myBuy.number === 1 ? "" : "s"} after you).</p>`
+        : `<p class="small">You sold this report to ${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"} and earned <b class="gold">${hbar(r.researcherRevenue)} HBAR</b>.</p>`}
+      ${c ? reportView(c) : `<div class="rep-actions"><button class="btn btn-gold" data-unlock="${esc(r.reportId)}">Open &amp; verify my report</button></div>`}
+    </article>`;
+  }).join("");
+
+  // 2. Buy: choose (if several) → confirm. The panel shows what you'd get before you pay.
   const pick = S.choose && buyable.find((r) => String(r.reportId) === String(S.choose)) ? String(S.choose) : null;
-  const chooser = pick ? `<form id="choose" class="choose">
-      <h3>Choose a report to buy</h3>
+  const buy = pick ? `<form id="choose" class="choose">
+      <h3>Confirm your purchase</h3>
+      ${buyable.length > 1 ? `<p class="small muted">${buyable.length} reports on ${esc(row.symbol)} — pick one:</p>` : ""}
       ${buyable.map((r) => `<label class="opt"><input type="radio" name="pick" value="${esc(r.reportId)}" ${String(r.reportId) === pick ? "checked" : ""}>
-        <span><b>Report #${esc(r.reportId)}</b> by ${who(r.researcher, true)}, <span class="muted">${esc(ago(r.at))}</span><br>
-        <span class="small muted">${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"} so far, you'd be buyer #${r.nextPurchase}, later buyers pay ${hbar(priceAt(r.p0, r.pMin, r.step, r.nextPurchase + 1))} → ${hbar(priceAt(r.p0, r.pMin, r.step, r.nextPurchase + 2))}</span></span>
+        <span>${who(r.researcher, true)} <span class="muted small">· ${esc(ago(r.at))}</span><br>
+        <span class="small muted">${r.buyers.length} bought · you'd be buyer #${r.nextPurchase} · later buyers pay ${hbar(priceAt(r.p0, r.pMin, r.step, r.nextPurchase + 1))}</span></span>
         <b class="opt-price">${hbar(r.currentPrice)} HBAR</b></label>`).join("")}
       <p class="small" id="choose-warn"></p>
       <p class="small" id="choose-sum"></p>
-      <div class="rep-actions"><button type="submit" class="btn btn-gold">Confirm purchase</button><button type="button" class="btn" data-cancel>Cancel</button></div>
-    </form>` : "";
-  const tokenLine = row.token ? `<a class="mono small" href="https://hashscan.io/testnet/${row.tradable ? "contract" : "token"}/${esc(row.token)}" target="_blank" rel="noopener">${esc(row.token)}</a>` : "";
-  $("detail-body").innerHTML = `
-    <p class="small">${tokenLine}, <span class="tag ${row.tradable ? "tag-ok" : ""}">${row.tradable ? "has a SwarmFund pool: agents can trade it" : "research only"}</span></p>
-    ${chooser}
-    <div class="explain small">Buy early, pay least: each report gets cheaper with every buyer, and <b>40% of later sales is paid back to earlier buyers</b> (up to what they paid). The verdict is locked until you buy.</div>
-    ${items || `<p class="muted">No research for sale right now — ask the researcher agent for a fresh report.</p>`}
+      <div class="rep-actions"><button type="submit" class="btn btn-gold">Pay &amp; unlock</button><button type="button" class="btn" data-cancel>Cancel</button></div>
+    </form>`
+    : best ? `<section class="buybox">
+      <div class="inside">
+        <h3>What's inside the report</h3>
+        <ul>${CHECKS.map(([q, a]) => `<li><b>${q}</b><span class="blur" aria-hidden="true">${a}</span></li>`).join("")}</ul>
+        <p class="small muted">Facts are read from Hedera and signed by the SwarmFund analyser — nobody can change them after you pay.</p>
+      </div>
+      <div class="pricebox">
+        <p class="muted small">Next buyer pays</p>
+        <p class="big-price">${hbar(best.currentPrice)} <span>HBAR</span></p>
+        <p class="small">You'd be buyer #${best.nextPurchase}${best.buyers.length ? ` · the first paid ${hbar(best.p0)}` : ""}</p>
+        <p class="small green">Get back up to ${hbar(best.currentPrice)} HBAR as later buyers arrive</p>
+        <p class="small">by ${who(best.researcher, true)}</p>
+        <button class="btn btn-gold btn-lg" data-buy="${esc(best.reportId)}">Buy report</button>
+        ${buyable.length > 1 ? `<p class="small muted">${buyable.length - 1} other seller${buyable.length > 2 ? "s" : ""} — you can choose next.</p>` : ""}
+      </div>
+    </section>`
+    : mineList.length ? "" : `<section class="buybox empty-box"><p><b>No report for sale on ${esc(row.symbol)} right now.</b></p>
+      <p class="small muted">Ask the researcher agent: it checks the token on Hedera and lists a report in about a minute.</p>
+      <div class="rep-actions"><button class="btn btn-gold" data-request="${key}">Ask the researcher agent</button></div></section>`;
 
-    <div class="rep-actions">
-      <button class="btn btn-sm" data-request="${esc(row.token ?? row.symbol)}">Ask the researcher agent for a fresh report</button>
-      <a class="btn btn-sm" href="#sell" data-sell="${esc(row.token ?? row.symbol)}">Sell your own report</a>
+  // 3. Details for the curious, folded away.
+  const chartFor = best ?? mineList[0];
+  $("detail-body").innerHTML = `
+    <p class="small meta">${tokenLine} <span class="tag ${row.tradable ? "tag-ok" : ""}">${row.tradable ? "AI agents can trade it" : "research only"}</span></p>
+    ${yours}
+    ${buy}
+    ${chartFor ? `<details class="fold"><summary>How the price works</summary>
+      <p class="small">Each buyer pays less than the one before. 40% of every later sale is paid back to earlier buyers, up to what they paid — so buying early costs least in the end.</p>
+      ${miniChart(chartFor)}</details>` : ""}
+    <div class="rep-actions foot">
+      ${best || mineList.length ? `<button class="btn btn-sm" data-request="${key}">Ask for a fresh report</button>` : ""}
+      <a class="btn btn-sm" href="#sell" data-sell="${key}">Sell your own verdict</a>
+      <button class="btn btn-sm" type="button" data-share>Copy link</button>
     </div>`;
 }
 
@@ -478,6 +497,7 @@ function renderGuide() {
   if (hidden) { $("guide").innerHTML = ""; return; }
   const a = myActivity(S.reports, me());
   const has = Boolean(me()), funded = has && (S.balance ?? 0) > 0, bought = a.bought.length > 0, back = a.rebates > 0n;
+  if (funded && bought && back) { $("guide").innerHTML = ""; return; } // all done: get out of the way
   const step = (n, done, title, text, action = "") => `<li class="${done ? "done" : ""}"><span class="n">${done ? "✓" : n}</span><div><b>${title}</b><p class="muted small">${text}</p>${done ? "" : action}</div></li>`;
   $("guide").innerHTML = `<section class="guide card" aria-label="Getting started">
     <ol>
@@ -872,7 +892,7 @@ document.addEventListener("click", (ev) => {
   if (d.request) { ev.stopPropagation(); return requestReport(d.request, t); }
   if (d.unlock) return showReport(d.unlock, t);
   if (d.sell) { $("detail").close(); $("sell-token").value = d.sell; return; }
-  if (d.open) { if (t.tagName === "TR" && ev.target.closest("button,a")) return; return openDetail(d.open); }
+  if (d.open) { if (t.classList.contains("tcard") && ev.target.closest("button,a")) return; return openDetail(d.open); }
   if ("create" in d) return createWallet();
   if ("faucet" in d) return faucet();
   if ("withdraw" in d) return withdraw(t);
@@ -900,7 +920,7 @@ document.addEventListener("click", (ev) => {
   if (t.id === "wallet-chip") { location.hash = "#wallet"; if (!me() && !savedWallets().length) createWallet(); }
 });
 document.addEventListener("keydown", (ev) => {
-  const tr = ev.target.closest?.("tr.mrow");
+  const tr = ev.target.closest?.(".tcard");
   if (tr && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); openDetail(tr.dataset.open); }
 });
 document.addEventListener("submit", (ev) => {
