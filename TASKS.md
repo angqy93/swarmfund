@@ -68,7 +68,7 @@ How to use this file:
 ## ✅ Already done
 - A: contracts live on Hedera testnet, 4 funded agent wallets, HCS topic `0.0.11755238`, HashScan links in README
 - B: ENS names on Sepolia (`*.swarmfund-team42.eth`), researcher live via tunnel, real SWAP + REFUSE + rebate on testnet, smart buyer (BUY/SKIP logged to HCS)
-- Tests: 8 contract + 21 agent passing
+- Tests: 8 contract + 24 agent passing
 - Docs: architecture, pitch, demo script (updated to the smart-buyer run order), submission checklist
 
 ## 🚧 Blockers

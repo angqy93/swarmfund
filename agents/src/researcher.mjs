@@ -73,11 +73,16 @@ async function publishAll() {
     log(AGENT, `published report #${reportId} for ${tk.symbol}: ${analysis.riskLevel} risk — ${hashscanTx(tx.hash)}`);
 
     if (dep.hcsTopic) {
-      const a = await submitAudit(dep.hcsTopic, wallet, {
-        type: "REPORT_PUBLISHED", ens: ensName, reportId, symbol: tk.symbol,
-        risk: analysis.riskLevel, score: analysis.riskScore, hash: contentHash, tx: tx.hash,
-      });
-      log(AGENT, `HCS audit #${a.sequence}`);
+      try {
+        const a = await submitAudit(dep.hcsTopic, wallet, {
+          type: "REPORT_PUBLISHED", ens: ensName, reportId, symbol: tk.symbol,
+          risk: analysis.riskLevel, score: analysis.riskScore, hash: contentHash, tx: tx.hash,
+        });
+        log(AGENT, `HCS audit #${a.sequence}`);
+      } catch (e) {
+        // The report is already on-chain and sellable; a logging hiccup must not stop the server.
+        log(AGENT, `⚠ HCS audit for report #${reportId} failed: ${e.message}`);
+      }
     }
   }
 }
@@ -92,7 +97,9 @@ app.get("/reports", async (_, res) => {
   try {
     const out = [];
     for (const r of Object.values(store)) {
-      const [price, next, expired] = await market.quote(r.reportId);
+      let q;
+      try { q = await market.quote(r.reportId); } catch { continue; } // e.g. a report from an older deployment
+      const [price, next, expired] = q;
       out.push({
         reportId: r.reportId, symbol: r.report.symbol, token: r.report.token, pool: r.report.pool,
         contentHash: r.contentHash, priceTinybar: price.toString(), priceHbar: tinybarToHbar(price),

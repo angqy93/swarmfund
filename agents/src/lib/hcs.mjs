@@ -29,16 +29,39 @@ export async function createTopic(memo = "SwarmFund agent decision log") {
   return receipt.topicId.toString();
 }
 
+const MAX_HCS_BYTES = 1024;
+const SIG_PLACEHOLDER = "0x" + "0".repeat(130); // an EIP-191 signature is always 65 bytes
+
+/**
+ * Fit an audit body into one HCS message: long free-text fields (reason, error) are shortened
+ * instead of failing. LLM reasons with non-ASCII characters can otherwise push a decision over the limit.
+ */
+export function fitAuditBody(body, maxBytes = MAX_HCS_BYTES) {
+  const size = (b) => Buffer.byteLength(JSON.stringify({ v: 1, body: b, signature: SIG_PLACEHOLDER }));
+  const out = { ...body };
+  for (const field of ["reason", "error"]) {
+    if (size(out) <= maxBytes || typeof out[field] !== "string") continue;
+    // Binary-search the longest prefix (in characters) that fits; measure in bytes (non-ASCII = 2-4 bytes).
+    const full = [...out[field]];
+    let lo = 0, hi = full.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (size({ ...out, [field]: full.slice(0, mid).join("") + "…" }) <= maxBytes) lo = mid; else hi = mid - 1;
+    }
+    if (lo > 0) out[field] = full.slice(0, lo).join("") + "…"; else delete out[field];
+  }
+  if (size(out) > maxBytes) throw new Error(`HCS message is ${size(out)} bytes even after shortening (max ${maxBytes})`);
+  return out;
+}
+
 /**
  * Submit a JSON message signed by the acting agent's wallet.
  * Returns the HCS sequence number and consensus transaction id.
  */
 export async function submitAudit(topicId, wallet, payload) {
-  const body = { ...payload, agent: wallet.address, at: new Date().toISOString() };
-  const json = JSON.stringify(body);
-  const signature = await wallet.signMessage(json);
+  const body = fitAuditBody({ ...payload, agent: wallet.address, at: new Date().toISOString() });
+  const signature = await wallet.signMessage(JSON.stringify(body));
   const message = JSON.stringify({ v: 1, body, signature });
-  if (Buffer.byteLength(message) > 1024) throw new Error("HCS message exceeds 1024 bytes — shorten the payload");
 
   const tx = await new TopicMessageSubmitTransaction().setTopicId(topicId).setMessage(message).execute(hederaClient());
   const receipt = await tx.getReceipt(hederaClient());

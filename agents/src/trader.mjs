@@ -17,6 +17,13 @@ import { evaluate, evaluateResearch, DEFAULT_POLICY } from "./lib/guardrails.mjs
 import { marketSnapshot, executeSwap } from "./lib/venue.mjs";
 import { submitAudit } from "./lib/hcs.mjs";
 
+// Outcome messages are written AFTER the action already happened, so a logging failure must
+// not turn a successful swap into a crash. (DECISION / RESEARCH messages stay mandatory.)
+async function auditOutcome(dep, wallet, payload) {
+  try { await submitAudit(dep.hcsTopic, wallet, { type: "OUTCOME", ...payload }); }
+  catch (e) { log(payload.ens || "trader", `⚠ OUTCOME not recorded on HCS: ${e.message}`); }
+}
+
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i > -1 ? process.argv[i + 1] : d; };
 const AGENT = arg("agent", "alpha");
 const SYMBOL = arg("token");
@@ -139,17 +146,17 @@ async function main() {
       // Close the audit trail: a SWAP decision must never be left without an outcome.
       journal.decisions[decisionKey] = { ...journal.decisions[decisionKey], executed: false, error: e.shortMessage || e.message };
       saveJournal();
-      await submitAudit(dep.hcsTopic, wallet, { type: "OUTCOME", ens: myEns, reportId: id, symbol: SYMBOL, status: "FAILED", error: String(e.shortMessage || e.message).slice(0, 200) });
+      await auditOutcome(dep, wallet, { ens: myEns, reportId: id, symbol: SYMBOL, status: "FAILED", error: String(e.shortMessage || e.message).slice(0, 200) });
       throw e;
     }
     journal.spentHbar += policy.tradeSizeHbar;
     journal.decisions[decisionKey] = { ...journal.decisions[decisionKey], executed: true, tx: res.txHash };
     saveJournal();
     log(AGENT, `SWAP executed: ${policy.tradeSizeHbar} HBAR → ${SYMBOL} — ${hashscanTx(res.txHash)}`);
-    await submitAudit(dep.hcsTopic, wallet, { type: "OUTCOME", ens: myEns, reportId: id, symbol: SYMBOL, status: "EXECUTED", tx: res.txHash });
+    await auditOutcome(dep, wallet, { ens: myEns, reportId: id, symbol: SYMBOL, status: "EXECUTED", tx: res.txHash });
   } else {
     log(AGENT, `REFUSED trade in ${SYMBOL} (${failed.join(", ")})`);
-    await submitAudit(dep.hcsTopic, wallet, { type: "OUTCOME", ens: myEns, reportId: id, symbol: SYMBOL, status: "REFUSED", failed });
+    await auditOutcome(dep, wallet, { ens: myEns, reportId: id, symbol: SYMBOL, status: "REFUSED", failed });
   }
 }
 
