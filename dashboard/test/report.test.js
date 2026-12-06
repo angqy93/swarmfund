@@ -73,3 +73,13 @@ test("myActivity sums what I paid, got back and earned", () => {
   assert.equal(a.bought.length, 1);
   assert.equal(a.sold.length, 1);
 });
+
+test("marketRows never offers a report its host can no longer deliver", () => {
+  const tokens = [{ symbol: "SAFE", name: "Safe Coin", token: draft.token, pool: draft.pool }];
+  const reports = [rep(2, { currentPrice: 6n * HBAR }), rep(10, { currentPrice: 10n * HBAR })];
+  assert.equal(marketRows(tokens, reports)[0].best.reportId, "2"); // host unknown: cheapest
+  const row = marketRows(tokens, reports, { hosted: new Set(["10"]) })[0];
+  assert.equal(row.best.reportId, "10");
+  assert.equal(row.liveCount, 1);
+  assert.equal(marketRows(tokens, reports, { hosted: new Set() })[0].best, null);
+});

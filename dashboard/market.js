@@ -27,6 +27,7 @@ const S = {
   // ENS (resolved in app.js) is the source of truth; config's URL only bridges the first seconds after load.
   reports: [], hcs: [], ens: new Map(), base: cfg.researcherUrl ?? null, loaded: false,
   wallet: null, provider: null, balance: null, earnings: 0n,
+  hosted: null, // Set of report ids the host can deliver (from its catalogue); null until known
   detail: null, // token address / symbol open in the dialog
   draft: null,
 };
@@ -92,6 +93,17 @@ function wakeServer() {
   woke = true;
   fetch(`${S.base}/health`, { headers: { "bypass-tunnel-reminder": "1" } }).catch(() => { woke = false; });
 }
+
+/** Which reports the host can still deliver. Never offer one it can't: the buyer would pay for nothing. */
+async function refreshHosted() {
+  try {
+    const list = await api("/reports", { timeoutMs: 60_000 });
+    S.hosted = new Set(list.map((r) => String(r.reportId)));
+    renderAll();
+  } catch { /* server asleep: keep the last known set */ }
+  return S.hosted;
+}
+const isHosted = (id) => !S.hosted || S.hosted.has(String(id));
 
 // ------------------------------------------------------------------ wallet (key lives in this browser only)
 async function provider() {
@@ -183,13 +195,22 @@ const owned = () => new Set([
 async function unlock(r) {
   if (cache[r.reportId]) return cache[r.reportId];
   const w = await needWallet();
-  const base = /^https?:\/\//.test(r.uri ?? "") ? r.uri.replace(/\/+$/, "") : `${S.base}/reports`;
+  // The report's own host (from the chain) first; the marketplace host if that one is unreachable.
+  const own = /^https:\/\//.test(r.uri ?? "") ? r.uri.replace(/\/+$/, "") : null;
+  const hosts = [...new Set([own, `${S.base}/reports`].filter(Boolean))];
   const ts = Math.floor(Date.now() / 1000);
   const sig = await w.signMessage(deliveryMessage(r.reportId, me(), ts));
-  const res = await fetch(`${base}/${r.reportId}`, {
-    headers: { "x-buyer": me(), "x-timestamp": String(ts), "x-signature": sig, "bypass-tunnel-reminder": "1" },
-    signal: AbortSignal.timeout(60_000),
-  });
+  let res, lastErr;
+  for (const h of hosts) {
+    try {
+      res = await fetch(`${h}/${r.reportId}`, {
+        headers: { "x-buyer": me(), "x-timestamp": String(ts), "x-signature": sig, "bypass-tunnel-reminder": "1" },
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (res.ok) break;
+    } catch (e) { lastErr = e; res = null; }
+  }
+  if (!res) throw new Error(`report host unreachable (${errText(lastErr)})`);
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error || `report server answered ${res.status}`);
   const hash = reportHash(ethers, j.report);
@@ -217,7 +238,7 @@ window.addEventListener("hashchange", showTab);
 
 // ------------------------------------------------------------------ market table
 function rows() {
-  return marketRows(cfg.tokens ?? [], S.reports, { me: me(), owned: owned() });
+  return marketRows(cfg.tokens ?? [], S.reports, { me: me(), owned: owned(), hosted: S.hosted });
 }
 
 function renderMarket() {
@@ -266,8 +287,11 @@ function renderDetail() {
   const row = findRow(S.detail);
   if (!row) { $("detail-body").innerHTML = `<p class="muted">Token not found.</p>`; return; }
   $("detail-title").innerHTML = `${esc(row.symbol)} <span class="muted">${esc(row.name)}</span>`;
-  const reports = [...row.reports].sort((a, b) => (a.expired - b.expired) || Number(b.reportId) - Number(a.reportId));
   const own = owned();
+  const usable = (r) => own.has(String(r.reportId)) || (!r.expired && isHosted(r.reportId));
+  const all = [...row.reports].sort((a, b) => (usable(b) - usable(a)) || Number(b.reportId) - Number(a.reportId));
+  const reports = all.filter(usable);
+  const hidden = all.length - reports.length;
   const items = reports.map((r) => {
     const mine = own.has(String(r.reportId));
     const myBuy = r.buyers.find((b) => isMe(b.buyer));
@@ -282,7 +306,8 @@ function renderDetail() {
         ${myBuy ? ` · you paid ${hbar(myBuy.paid)}, got back <b class="green">${hbar(myBuy.rebates)}</b>` : ""}</p>
       <div class="rep-actions">
         ${mine ? `<button class="btn btn-sm" data-unlock="${esc(r.reportId)}">${c ? "Show report" : "Download & verify"}</button>`
-          : r.expired ? "" : `<button class="btn btn-sm btn-gold" data-buy="${esc(r.reportId)}">Buy for ${hbar(r.currentPrice)} HBAR</button>`}
+          : r.expired ? "" : !isHosted(r.reportId) ? `<span class="muted small">no longer available from its host</span>`
+          : `<button class="btn btn-sm btn-gold" data-buy="${esc(r.reportId)}">Buy for ${hbar(r.currentPrice)} HBAR</button>`}
         ${r.tx ? `<a class="tx" href="${txUrl(r.tx)}" target="_blank" rel="noopener">on HashScan ↗</a>` : ""}
       </div>
       <div class="rep-body" id="rep-${esc(r.reportId)}">${c ? reportView(c) : ""}</div>
@@ -292,7 +317,8 @@ function renderDetail() {
   $("detail-body").innerHTML = `
     <p class="small">${tokenLine} · <span class="tag ${row.tradable ? "tag-ok" : ""}">${row.tradable ? "has a SwarmFund pool: agents can trade it" : "research only"}</span></p>
     <div class="explain small">Buy early, pay least: each report gets cheaper with every buyer, and <b>40% of later sales is paid back to earlier buyers</b> (up to what they paid). The verdict is locked until you buy.</div>
-    ${items || `<p class="muted">No research yet.</p>`}
+    ${items || `<p class="muted">No research for sale right now — ask the researcher agent for a fresh report.</p>`}
+    ${hidden ? `<p class="muted small">${hidden} older report${hidden > 1 ? "s" : ""} expired or no longer hosted (hidden).</p>` : ""}
     <div class="rep-actions">
       <button class="btn btn-sm" data-request="${esc(row.token ?? row.symbol)}">Ask the researcher agent for a fresh report</button>
       <a class="btn btn-sm" href="#sell" data-sell="${esc(row.token ?? row.symbol)}">Sell your own report</a>
@@ -343,6 +369,11 @@ async function buy(reportId, btn) {
     if (btn) btn.disabled = true;
     await needWallet();
     const m = new ethers.Contract(cfg.marketplace, MARKET_ABI, await provider());
+    if (await m.hasPurchased(r.reportId, me())) { toast("You already own this report — opening it."); return showReport(r.reportId); }
+    // Pay only if the host can deliver it right now.
+    const hosted = await refreshHosted();
+    if (!hosted) throw new Error("the report host isn't answering — try again in a moment (nothing was charged)");
+    if (!hosted.has(String(r.reportId))) throw new Error("this report is no longer available from its host (nothing was charged)");
     const [price, , expired] = await m.quote(r.reportId); // the live price: someone may have bought meanwhile
     if (expired) throw new Error("this report has expired");
     await refreshBalance();
@@ -350,11 +381,17 @@ async function buy(reportId, btn) {
     if (S.balance !== null && S.balance < need) throw new Error(`you need about ${fmtH(need)} HBAR (you have ${fmtH(S.balance)}) — open My wallet to top up`);
     await send(`Buying report #${r.reportId}`, (mk) => mk.buy(r.reportId, { value: price * WEIBAR_PER_TINYBAR, gasLimit: 900_000 }));
     toast(`Bought report #${r.reportId} for <b>${hbar(price)} HBAR</b>. Downloading…`, "ok");
-    const c = await unlock(r);
-    toast(`Verdict: ${riskBadge(c.report.riskLevel)} — ${c.verified.hash && c.verified.signature ? "verified against Hedera" : "⚠ verification failed"}`, c.verified.hash ? "ok" : "bad");
     refreshChain();
     refreshBalance();
     openDetail(r.token ?? r.symbol);
+    try {
+      const c = await unlock(r);
+      toast(`Verdict: ${riskBadge(c.report.riskLevel)} — ${c.verified.hash && c.verified.signature ? "verified against Hedera" : "⚠ verification failed"}`, c.verified.hash ? "ok" : "bad");
+      renderDetail();
+    } catch (e) {
+      // The purchase is done and recorded on-chain: never invite a second payment.
+      toast(`Purchase confirmed, but the download failed: ${esc(errText(e))}. Press <b>Download &amp; verify</b> to retry — you won't be charged again.`, "bad");
+    }
   } catch (e) {
     if (errText(e) !== "No wallet") toast(`Couldn't buy: ${esc(errText(e))}`, "bad");
   } finally { if (btn) btn.disabled = false; }
@@ -638,4 +675,6 @@ window.addEventListener("sf:data", (ev) => {
 showTab();
 loadWallet().then(() => { renderAll(); refreshBalance(); }).catch(() => renderAll());
 setInterval(refreshBalance, 20_000);
+setInterval(refreshHosted, 30_000);
+refreshHosted();
 renderSchedule();
