@@ -163,7 +163,7 @@ main { padding: 28px clamp(16px, 3vw, 40px) 16px; max-width: 1600px; margin: 0 a
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 15px; }
-th { text-align: left; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border-strong); }
+th { text-align: left; font-size: 13px; font-weight: 500; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border-strong); }
 td { padding: 10px; border-bottom: 1px solid var(--border); }
 tbody tr { transition: background .2s var(--ease); }
 tbody tr:hover { background: rgba(255, 255, 255, .03); }
@@ -441,7 +441,7 @@ details summary { cursor: pointer; color: var(--muted); }
 
 /* ---------------------------------------------------------------- 3D hive (three.js) */
 .hive-3d { position: relative; }
-.hive-3d canvas { display: block; }
+.hive-3d canvas { display: block; -webkit-mask-image: radial-gradient(ellipse 72% 70% at 50% 52%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 72% 70% at 50% 52%, #000 55%, transparent 100%); }
 .hive-labels { position: absolute; inset: 0; pointer-events: none; }
 .hl { position: absolute; left: 0; top: 0; display: grid; justify-items: center; line-height: 1.15; white-space: nowrap;
   font-size: 13px; color: var(--fg); text-shadow: 0 1px 3px rgba(0, 0, 0, .9), 0 0 8px rgba(13, 10, 5, .9); }
@@ -449,3 +449,7 @@ details summary { cursor: pointer; color: var(--muted); }
 .hl span { font: 700 15px var(--mono); color: var(--honey-hi); }
 .hl-next b, .hl-later b, .hl-next span, .hl-later span { color: var(--muted); font-weight: 500; }
 .hl-res span { color: var(--fg); }
+
+/* price chart: "paid X" above the bar, the net cost written inside the gold part */
+.chart .v-paid { font-family: var(--font); fill: var(--muted); }
+.chart .v-net { fill: #1a1206; font-weight: 700; font-size: 13px; }

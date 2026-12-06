@@ -241,7 +241,8 @@ function renderHive(reports) {
     lastKey.hive3d = keyOf(key);
     const top = Math.max(...cells.map((c) => c.amount), 1);
     hive3d.update({
-      cells: cells.map((c) => ({
+      cells: cells.map((c, i) => ({
+        key: c.b ? c.b.buyer : `${c.kind}-${i}`,
         x: (c.x - cx) / HIVE_D, z: (c.y - cy) / HIVE_D, kind: c.kind, name: c.name, value: c.value,
         h: c.kind === "next" || c.kind === "later" ? 0.05 : 0.2 + 1.6 * (c.amount / top),
       })),
@@ -278,10 +279,10 @@ function renderHive(reports) {
 }
 
 function priceChart(r) {
-  const n = Math.max(10, r.buyers.length + 1);
-  const W = 640, H = 210, padX = 8, top = 26, base = H - 26;
+  // Buyers so far + the next two prices; the chart keeps its natural size instead of stretching empty slots.
+  const n = r.buyers.length + 2;
+  const padX = 8, slot = 72, bw = 44, W = padX * 2 + slot * n, H = 210, top = 26, base = H - 26;
   const max = hbarNum(r.p0);
-  const slot = (W - padX * 2) / n, bw = Math.min(42, slot * 0.62);
   const y = (v) => base - (v / max) * (base - top);
   let bars = "";
   for (let i = 1; i <= n; i++) {
@@ -293,7 +294,8 @@ function priceChart(r) {
       bars += `<g class="bar" style="--d:${i * 60}ms">
         <rect class="b-net" x="${x}" y="${y(net)}" width="${bw}" height="${base - y(net)}" rx="3"/>
         ${paid > net ? `<rect class="b-reb" x="${x}" y="${y(paid)}" width="${bw}" height="${y(net) - y(paid)}" rx="3"/>` : ""}
-        <text class="v" x="${x + bw / 2}" y="${y(paid) - 7}">${fmt(net)}</text></g>`;
+        <text class="v v-paid" x="${x + bw / 2}" y="${y(paid) - 7}">paid ${fmt(paid)}</text>
+        ${base - y(net) >= 24 ? `<text class="v v-net" x="${x + bw / 2}" y="${y(net) + 17}">${fmt(net)}</text>` : ""}</g>`;
     } else {
       const next = i === r.buyers.length + 1 && !r.expired;
       bars += `<g class="${next ? "next" : "sched"}">
@@ -303,7 +305,7 @@ function priceChart(r) {
     bars += `<text class="x" x="${x + bw / 2}" y="${H - 8}">#${i}</text>`;
   }
   const label = `Price schedule for report ${r.reportId}: ${r.buyers.map((b) => `buyer ${b.number} paid ${hbar(b.paid)}, net ${hbar(b.net)}`).join("; ") || "no buyers yet"}. Next price ${hbar(r.currentPrice)} HBAR.`;
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><line class="axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}</svg>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" style="max-width:${W}px" role="img" aria-label="${esc(label)}"><line class="axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}</svg>`;
 }
 
 function reportCard(r) {
