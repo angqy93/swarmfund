@@ -25,9 +25,9 @@ SwarmFund/
 │   ├── test/marketplace.test.cjs      ✅  8 passing ($52 / $30 / $16.80 / $5.20 verified)
 │   └── scripts/
 │       ├── export-abi.cjs             ✅  compile → shared/abi/
-│       ├── deploy-hedera.cjs          🟡 A2  deploy → shared/deployments/ + dashboard/config.js
-│       ├── setup-agents.mjs           🟡 A3  create + fund 4 agent wallets → .env.agents
-│       ├── create-hcs-topic.mjs       🟡 A4  HCS audit topic → shared/deployments/
+│       ├── deploy-hedera.cjs          ✅ A2  deploy → shared/deployments/ + dashboard/config.js
+│       ├── setup-agents.mjs           ✅ A3  create + fund 4 agent wallets → .env.agents
+│       ├── create-hcs-topic.mjs       ✅ A4  HCS audit topic → shared/deployments/
 │       └── lib/output.cjs             ✅     writes shared/deployments + dashboard/config.js
 │
 ├── agents/  ────────────────── MEMBER B · Agents & ENS

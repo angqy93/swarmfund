@@ -23,6 +23,20 @@ deterministic guardrails decides whether to execute a real testnet swap. Every d
 Split: first sale 90% researcher / 10% protocol. After that 50% researcher / 40% rebates / 10% protocol.
 Each buyer's lifetime rebates are capped at what they paid. These numbers are verified in `test/marketplace.test.cjs`.
 
+## Live on Hedera testnet
+| What | Address |
+|---|---|
+| SwarmFund marketplace | [0x6fB09aC2DfE3613b4c103D65937E2f33cda167DF](https://hashscan.io/testnet/contract/0x6fB09aC2DfE3613b4c103D65937E2f33cda167DF) |
+| EXM token (risky demo) | [0x070686fdb12d00F98E87c531cc6EF57ef8479631](https://hashscan.io/testnet/contract/0x070686fdb12d00F98E87c531cc6EF57ef8479631) |
+| EXM pool (liquidity unlocked) | [0x97d5bb36476c79FB9e5B61a2D6DAeD440332B4BF](https://hashscan.io/testnet/contract/0x97d5bb36476c79FB9e5B61a2D6DAeD440332B4BF) |
+| SAFE token (clean demo) | [0x166e2AC0FDDf464Ad379B2F520a4b84638f3d1aC](https://hashscan.io/testnet/contract/0x166e2AC0FDDf464Ad379B2F520a4b84638f3d1aC) |
+| SAFE pool (liquidity locked 30 days) | [0xEC5aD6121fE32619c49966F6B0138FbBF0E14Fe4](https://hashscan.io/testnet/contract/0xEC5aD6121fE32619c49966F6B0138FbBF0E14Fe4) |
+| HCS decision log | [0.0.11755238](https://hashscan.io/testnet/topic/0.0.11755238) |
+| Researcher agent | [0x1D09fDAB90eF632a2AC9e013BD6B22F58aB1dEB4](https://hashscan.io/testnet/account/0x1D09fDAB90eF632a2AC9e013BD6B22F58aB1dEB4) |
+| Trader alpha | [0x963ec5702713bca65A5cA50D4395d3C29B304cD9](https://hashscan.io/testnet/account/0x963ec5702713bca65A5cA50D4395d3C29B304cD9) |
+| Trader beta | [0xeEECE05252378e35417E759E1f6A293aF12AA7Ee](https://hashscan.io/testnet/account/0xeEECE05252378e35417E759E1f6A293aF12AA7Ee) |
+| Trader gamma | [0x41424B853A704f7bDBc66408f2605Cd4B0242549](https://hashscan.io/testnet/account/0x41424B853A704f7bDBc66408f2605Cd4B0242549) |
+
 ## Repository
 | Folder | Owner | What |
 |---|---|---|
