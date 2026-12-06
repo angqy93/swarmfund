@@ -93,6 +93,14 @@ async function publishAll() {
 const app = express();
 app.use((_, res, next) => { res.set("access-control-allow-origin", "*"); res.set("access-control-allow-headers", "*"); next(); });
 
+// Friendly landing for anyone who opens the ENS `url` in a browser.
+app.get("/", (_, res) => res.json({
+  service: "SwarmFund researcher agent", ens: ensName, address: wallet.address,
+  endpoints: { "GET /reports": "catalogue with live prices", "GET /reports/:id": "full report (signed request from an on-chain buyer)",
+    "GET /health": "status", ...(process.argv.includes("--demo") ? { "GET /demo/status": "one-click demo status" } : {}) },
+  repo: "https://github.com/angqy93/SwarmFund",
+}));
+
 app.get("/health", (_, res) => res.json({ ok: true, agent: ensName, address: wallet.address, demo: process.argv.includes("--demo") }));
 if (process.argv.includes("--demo")) mountDemo(app, { tokens: dep.tokens });
 
