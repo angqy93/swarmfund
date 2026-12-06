@@ -47,7 +47,10 @@ export function sellerReport(draft, { seller, riskLevel, note, now = new Date() 
  * tokens: config tokens (have pools). reports: buildReports() rows (symbol/token from HCS labels).
  * owned: Set of report ids the user bought or sold.
  */
-export function marketRows(tokens, reports, { me = null, owned = new Set(), nowMs = Date.now() } = {}) {
+export function marketRows(tokens, reports, { me = null, owned = new Set(), hosted = null, nowMs = Date.now() } = {}) {
+  // hosted: Set of report ids the host can still deliver (null = unknown yet). A report whose content is
+  // gone can't be sold: it is never shown as the price to pay.
+  const sellable = (r) => !r.expired && (!hosted || hosted.has(String(r.reportId)));
   const rows = new Map();
   const keyOf = (addr, sym) => (addr ? String(addr).toLowerCase() : `sym:${sym}`);
   for (const t of tokens) {
@@ -62,7 +65,7 @@ export function marketRows(tokens, reports, { me = null, owned = new Set(), nowM
     rows.set(bySymbol ? keyOf(bySymbol.token) : k, row);
   }
   return [...rows.values()].map((row) => {
-    const live = row.reports.filter((r) => !r.expired);
+    const live = row.reports.filter(sellable);
     const best = [...live].sort((a, b) => (a.currentPrice < b.currentPrice ? -1 : a.currentPrice > b.currentPrice ? 1 : Number(b.reportId) - Number(a.reportId)))[0] ?? null;
     const latest = [...row.reports].sort((a, b) => Number(b.reportId) - Number(a.reportId))[0] ?? null;
     const sellers = new Set(row.reports.map((r) => String(r.researcher).toLowerCase()));
