@@ -54,8 +54,8 @@ How to use this file:
 ## Member C — Dashboard, demo & submission
 | # | Task | Status | Target (MYT) | Notes |
 |---|---|---|---|---|
-| C1 | Build `dashboard/` (skeleton + instructions already in `app.js`): economics cards, report table (buyers, price paid, rebates, net cost), live agent feed from HCS mirror node, ENS profile cards | ⬜ | 15:00 | Start with mock layout, plug in `config.js` when A2 is done |
-| C2 | Read data live: marketplace events (Hashio RPC), HCS messages (mirror node `/api/v1/topics/{id}/messages`), ENS (Sepolia RPC) | ⬜ | 17:00 | Must be **real data**, no hard-coded results |
+| C1 | Build `dashboard/` (skeleton + instructions already in `app.js`): economics cards, report table (buyers, price paid, rebates, net cost), live agent feed from HCS mirror node, ENS profile cards | ✅ | 15:00 | Start with mock layout, plug in `config.js` when A2 is done |
+| C2 | Read data live: marketplace events (Hashio RPC), HCS messages (mirror node `/api/v1/topics/{id}/messages`), ENS (Sepolia RPC) | ✅ | 17:00 | Must be **real data**, no hard-coded results |
 | C3 | Deploy dashboard publicly (Vercel / Netlify / GitHub Pages) → **live demo URL** | ⬜ | 18:00 | Required by ENS track |
 | C4 | Finish `README.md`: problem, solution, economics table, architecture, sponsor integrations with file/line links, HashScan links, setup | ⬜ | 20:00 | |
 | C5 | Complete `AI_USAGE.md` (template exists) | ⬜ | 20:30 | ETHGlobal requirement |
