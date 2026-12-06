@@ -472,3 +472,4 @@ details summary { cursor: pointer; color: var(--muted); }
 /* the price chart keeps real text size; long histories scroll sideways like the tables */
 .chart-scroll { overflow-x: auto; }
 .chart-scroll .chart { max-width: none; }
+.wallet-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
