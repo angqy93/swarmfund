@@ -59,7 +59,7 @@ How to use this file:
 | C3 | Deploy dashboard publicly (Vercel / Netlify / GitHub Pages) → **live demo URL** | ⬜ | 18:00 | Required by ENS track |
 | C4 | Finish `README.md`: problem, solution, economics table, architecture, sponsor integrations with file/line links, HashScan links, setup | ⬜ | 20:00 | |
 | C5 | Complete `AI_USAGE.md` (template exists) | ⬜ | 20:30 | ETHGlobal requirement |
-| C6 | Record demo video (≤4 min) following `docs/demo-script.md`: problem → 3 agents buy → prices fall + rebates → SAFE swap executes → EXM refused → HCS log → ENS profile | ⬜ | 22:30 | Hedera needs: agent making a decision and acting on it |
+| C6 | Record demo video (≤4 min) following `docs/demo-script.md`: problem → 3 agents buy → prices fall + rebates → SAFE swap executes → EXM refused → HCS log → ENS profile | ⬜ | 22:30 | Hedera needs: agent making a decision and acting on it. **First follow `agents/README.md` → "Before recording the demo"** (reports go stale after 1 hour) |
 | C7 | Go through `docs/submission-checklist.md`, then submit on ETHGlobal: select **Hedera (Smartest DeFi Agent)** + **ENS** (+ Uniswap only if built) | ⬜ | 00:00 | 1 hour buffer before deadline |
 
 ---

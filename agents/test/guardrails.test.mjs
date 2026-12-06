@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluate, DEFAULT_POLICY } from "../src/lib/guardrails.mjs";
-import { scoreRisk, canonical, reportHash } from "../src/lib/research.mjs";
+import { scoreRisk, canonical, reportHash, holderBalances } from "../src/lib/research.mjs";
+import { ethers } from "ethers";
 
 const goodCase = () => ({
   chainId: 296n,
@@ -49,4 +50,33 @@ test("risk scoring: rug-like token is HIGH, clean token is LOW", () => {
 test("report hash is independent of key order", () => {
   assert.equal(canonical({ b: 1, a: [2, { d: 3, c: 4 }] }), canonical({ a: [2, { c: 4, d: 3 }], b: 1 }));
   assert.equal(reportHash({ x: 1, y: 2 }), reportHash({ y: 2, x: 1 }));
+});
+
+// holderBalances reads the mirror node; stub fetch with fake pages.
+const pad = (a) => ethers.zeroPadValue(a, 32);
+const A = "0x00000000000000000000000000000000000000aa", B = "0x00000000000000000000000000000000000000bb";
+function stubFetch(pageFor) {
+  const real = globalThis.fetch;
+  let n = 0;
+  globalThis.fetch = async () => ({ ok: true, json: async () => pageFor(n++) });
+  return () => (globalThis.fetch = real);
+}
+
+test("holder balances count only Transfer events", async () => {
+  const restore = stubFetch(() => ({ logs: [
+    { topics: [ethers.id("Transfer(address,address,uint256)"), pad(ethers.ZeroAddress), pad(A)], data: ethers.toBeHex(100, 32) },
+    { topics: [ethers.id("Approval(address,address,uint256)"), pad(A), pad(B)], data: ethers.toBeHex(999, 32) },
+  ], links: { next: null } }));
+  try {
+    const b = await holderBalances("0xtoken");
+    assert.equal(b.get(ethers.getAddress(A)), 100n);
+    assert.equal(b.has(ethers.getAddress(B)), false);
+  } finally { restore(); }
+});
+
+test("holder balances refuse to score a cut-off history (fail closed)", async () => {
+  const restore = stubFetch(() => ({ logs: [], links: { next: "/api/v1/next" } }));
+  try {
+    await assert.rejects(holderBalances("0xtoken"), /partial history/);
+  } finally { restore(); }
 });

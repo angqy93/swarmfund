@@ -6,7 +6,7 @@ import { MIRROR_URL, loadAbi } from "./config.mjs";
 const TRANSFER_TOPIC = ethers.id("Transfer(address,address,uint256)");
 
 /** Rebuild token balances from Transfer events using the Hedera mirror node. */
-async function holderBalances(tokenAddress, sinceTimestamp) {
+export async function holderBalances(tokenAddress, sinceTimestamp) {
   const balances = new Map();
   let url = `${MIRROR_URL}/api/v1/contracts/${tokenAddress}/results/logs?order=asc&limit=100` // topic0 filter needs a closed time range on the mirror node, so filter below
     + (sinceTimestamp ? `&timestamp=gte:${sinceTimestamp}` : "");
