@@ -558,3 +558,6 @@ td.num .muted.small { font-family: var(--font); }
 }
 @media (max-width: 600px) { .tabs .tab { padding: 7px 10px; white-space: nowrap; } .tabs { overflow-x: auto; } }
 .warn { display: block; color: var(--gold); background: var(--gold-soft); border: 1px solid rgba(245, 181, 68, .35); border-radius: 8px; padding: 8px 10px; }
+.badge-ens { font: 600 10.5px var(--mono); padding: 1px 6px; border-radius: 5px; vertical-align: 1px; color: var(--gold); border: 1px solid rgba(245, 181, 68, .4); }
+.claim input { flex: 1; min-width: 140px; font-family: var(--mono); }
+.ens-big { font-size: 22px; }

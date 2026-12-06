@@ -113,3 +113,10 @@ test("website sellers must explain their verdict", () => {
   assert.equal(checkReport({ ...base, analystNote: "One wallet holds 60% and the pool unlocks in 30 days, fine for a quick trade only." }, seller, { requireNote: true }), null);
   assert.equal(checkReport(base, seller), null); // the ENS researcher's own reports carry findings + summary instead
 });
+
+test("ENS names for sellers: label rules", async () => {
+  const { labelProblem, claimMessage } = await import("../src/lib/names.mjs");
+  for (const ok of ["bob", "qi-yuen", "a1b2"]) assert.equal(labelProblem(ok), null, ok);
+  for (const bad of ["ab", "Bob", "-bob", "bob-", "a".repeat(21), "researcher", "alpha", "visitor3", "bob.eth"]) assert.ok(labelProblem(bad), bad);
+  assert.equal(claimMessage("bob", "0xABC", 5), "SwarmFund name bob for 0xabc at 5");
+});

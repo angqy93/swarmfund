@@ -14,6 +14,7 @@ import { researchToken, resolveTokenInput } from "./anytoken.mjs";
 import { summarize } from "./ai.mjs";
 import { submitSigned } from "./hcs.mjs";
 import { operatorKey } from "./demo.mjs";
+import { mountNames } from "./names.mjs";
 
 const AGENT = "market";
 const RPC_METHODS = new Set([
@@ -34,7 +35,7 @@ export function limiter(max, windowSec) {
   };
 }
 
-const clientIp = (req) => String(req.get("x-forwarded-for") || req.ip || "").split(",")[0].trim();
+export const clientIp = (req) => String(req.get("x-forwarded-for") || req.ip || "").split(",")[0].trim();
 const str = (v, max) => typeof v === "string" && v.length <= max;
 
 /**
@@ -97,6 +98,7 @@ export function mountMarketApi(app, { dep, market, wallet, store, keep, publishO
   const draftCache = new Map(); // token address → { at, draft }
 
   const fail = (res, code, error) => res.status(code).json({ error });
+  const names = mountNames(app, { vault, limiter, clientIp });
 
   // ---------------------------------------------------------------- tokens + catalogue
   app.get("/tokens", (_, res) => res.json(dep.tokens.map(({ symbol, name, token, pool }) => ({ symbol, name: name ?? symbol, token, pool }))));
@@ -115,7 +117,7 @@ export function mountMarketApi(app, { dep, market, wallet, store, keep, publishO
             reportId: r.reportId, symbol: r.report.symbol, name: r.report.name ?? null, token: r.report.token, pool: r.report.pool ?? null,
             standard: r.report.metrics?.standard ?? "ERC-20", contentHash: r.contentHash,
             priceTinybar: price.toString(), priceHbar: tinybarToHbar(price), nextPurchaseNumber: Number(next), expired,
-            generatedAt: r.report.generatedAt, seller, sellerEns: seller.toLowerCase() === wallet.address.toLowerCase() ? ensName : null,
+            generatedAt: r.report.generatedAt, seller, sellerEns: seller.toLowerCase() === wallet.address.toLowerCase() ? ensName : names.nameOf(seller),
             verifiedSeller: seller.toLowerCase() === wallet.address.toLowerCase(), // ENS-registered researcher
           };
         }));
@@ -251,6 +253,6 @@ export function mountMarketApi(app, { dep, market, wallet, store, keep, publishO
 
   return {
     /** Called after the vault restore: remember which wallets already got test HBAR. */
-    restore(restored) { for (const a of Object.keys(restored.faucet ?? {})) fauceted.add(a); },
+    restore(restored) { for (const a of Object.keys(restored.faucet ?? {})) fauceted.add(a); names.restore(restored); catalogue.at = 0; },
   };
 }

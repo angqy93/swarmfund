@@ -55,7 +55,10 @@ const who = (addr, seller = false) => {
 };
 const whoInner = (addr, seller = true) => {
   const name = addr && (S.ens.get(addr.toLowerCase()) ?? S.sellerNames.get(addr.toLowerCase()));
-  return name ? `<span class="ens-name" title="${esc(addr)}">${esc(name.split(".")[0])}<span class="ens-parent">.${esc(name.split(".").slice(1).join("."))}</span></span>${seller ? ` <span class="badge-ok" title="Seller has an ENS identity">✓ verified</span>` : ""}`
+  const verified = addr && S.verified.has(addr.toLowerCase());
+  const badge = !seller ? "" : verified ? ` <span class="badge-ok" title="SwarmFund researcher, identity on ENS">✓ verified</span>`
+    : ` <span class="badge-ens" title="Seller with an ENS name — not a SwarmFund-verified researcher">ENS</span>`;
+  return name ? `<span class="ens-name" title="${esc(addr)}">${esc(name.split(".")[0])}<span class="ens-parent">.${esc(name.split(".").slice(1).join("."))}</span></span>${badge}`
     : `<span class="mono" title="${esc(addr)}">${esc(short(addr))}</span>${seller ? ` <span class="badge-new" title="No ENS identity: anyone can create a new wallet">new seller</span>` : ""}`;
 };
 const riskBadge = (r) => (r ? `<span class="risk risk-${esc(r.toLowerCase())}">${esc(r)}</span>` : "");
@@ -107,6 +110,11 @@ async function refreshHosted() {
   try {
     const list = await api("/reports", { timeoutMs: 60_000 });
     S.hosted = new Set(list.map((r) => String(r.reportId)));
+    try {
+      const n = await api("/names", { timeoutMs: 30_000 });
+      S.namesEnabled = n.enabled; S.ensParent = n.parent;
+      for (const x of n.names ?? []) S.sellerNames.set(x.address.toLowerCase(), x.name);
+    } catch { /* older server */ }
     for (const r of list) {
       if (r.sellerEns && r.seller) S.sellerNames.set(r.seller.toLowerCase(), r.sellerEns);
       if (r.verifiedSeller && r.seller) S.verified.add(r.seller.toLowerCase());
@@ -577,8 +585,9 @@ function updateChooseSummary() {
   const verified = S.verified.has(String(r.researcher).toLowerCase());
   const record = S.reports.filter((x) => String(x.researcher).toLowerCase() === String(r.researcher).toLowerCase());
   const sales = record.reduce((n, x) => n + x.buyers.length, 0);
+  const named = S.sellerNames.get(String(r.researcher).toLowerCase());
   $("choose-warn").innerHTML = verified ? ""
-    : `<span class="warn">⚠ <b>New seller</b> — ${record.length} report${record.length === 1 ? "" : "s"}, ${sales} sale${sales === 1 ? "" : "s"} so far, no ENS identity. The facts in their report are checked by the SwarmFund analyser, but the verdict is their own opinion.${buyableVerified() ? " A report from a verified seller is also available above." : ""}</span>`;
+    : `<span class="warn">⚠ <b>${named ? esc(named) : "New seller"}</b> — ${record.length} report${record.length === 1 ? "" : "s"}, ${sales} sale${sales === 1 ? "" : "s"} so far${named ? ", not a SwarmFund-verified researcher" : ", no ENS identity"}. The facts in their report are checked by the SwarmFund analyser, but the verdict is their own opinion.${buyableVerified() ? " A report from a verified seller is also available above." : ""}</span>`;
   $("choose-sum").innerHTML = `You pay <b class="gold">${hbar(r.currentPrice)} HBAR</b> now for report #${esc(r.reportId)}. As later buyers arrive you get up to <b class="green">${hbar(r.currentPrice)} HBAR</b> back (40% of each later sale, split among earlier buyers).`
     + (S.balance !== null ? ` <span class="muted">Your balance: ${fmtH(S.balance)} HBAR.</span>` : "");
 }
@@ -836,6 +845,8 @@ function renderWallet() {
       <p class="muted small">Rebates from reports you bought + revenue from reports you sold. The contract holds them until you withdraw.</p>
       <button class="btn btn-gold" data-withdraw ${S.earnings > 0n ? "" : "disabled"}>Withdraw to my wallet</button>
       <hr>
+      ${nameSection()}
+      <hr>
       <details class="small"><summary>Key &amp; safety</summary>
         <p class="muted">Your key is stored only in this browser. Testnet only — never put real funds here.</p>
         <div class="rep-actions"><button class="btn btn-sm" data-reveal>Show private key</button><button class="btn btn-sm btn-danger" data-forget>Delete this wallet from this browser</button></div>
@@ -855,6 +866,57 @@ function renderWallet() {
       : `<p class="muted small">You haven't sold any research. <a href="#sell">Sell your first report</a></p>`}
     </div></div>`;
 }
+
+/** Your ENS name: buyers see it on your reports instead of a 0x address. */
+function nameSection() {
+  if (!S.namesEnabled) return "";
+  const mine = S.sellerNames.get(me().toLowerCase());
+  if (mine) {
+    setTimeout(checkNameLive, 0);
+    return `<h3>Your ENS name</h3>
+      <p class="big ens-big">${esc(mine.split(".")[0])}<span class="ens-parent">.${esc(mine.split(".").slice(1).join("."))}</span></p>
+      <p class="small"><span id="ens-live" class="muted">Checking ENS…</span> · <a href="https://sepolia.app.ens.domains/${esc(mine)}" target="_blank" rel="noopener">View on ENS ↗</a></p>`;
+  }
+  return `<h3>Claim your ENS name</h3>
+    <p class="muted small">Free. Buyers — people and AI agents — see this name on every report you sell, so your track record follows you.</p>
+    <form id="claim-form" class="row claim"><input id="claim-label" type="text" autocomplete="off" spellcheck="false" maxlength="20" placeholder="yourname">
+      <span class="muted small">.${esc(S.ensParent ?? "")}</span><button class="btn btn-gold">Claim name</button></form>
+    <p id="claim-msg" class="small muted"></p>`;
+}
+
+let sepolia = null;
+async function checkNameLive() {
+  const el = $("ens-live"), mine = me() && S.sellerNames.get(me().toLowerCase());
+  if (!el || !mine) return;
+  try {
+    sepolia ??= new ethers.JsonRpcProvider(cfg.sepoliaRpc, 11155111, { staticNetwork: true });
+    const addr = await sepolia.resolveName(mine);
+    el.className = addr && isMe(addr) ? "green" : "red";
+    el.textContent = addr && isMe(addr) ? "✓ resolves live to this wallet" : "not resolving yet — give Sepolia a minute";
+  } catch { el.textContent = "couldn't reach Sepolia right now"; }
+}
+
+document.addEventListener("submit", async (ev) => {
+  if (ev.target.id !== "claim-form") return;
+  ev.preventDefault();
+  const label = $("claim-label").value.trim().toLowerCase();
+  const btn = ev.target.querySelector("button");
+  try {
+    btn.disabled = true;
+    $("claim-msg").textContent = "Writing your name to ENS on Sepolia… (about 20 s)";
+    const w = await needWallet();
+    const ts = Math.floor(Date.now() / 1000);
+    const signature = await w.signMessage(`SwarmFund name ${label} for ${w.address.toLowerCase()} at ${ts}`); // = claimMessage() on the server
+    const r = await api("/names/claim", { method: "POST", body: { label, address: w.address, ts, signature }, timeoutMs: 120_000 });
+    S.sellerNames.set(w.address.toLowerCase(), r.name);
+    toast(`You are now <b>${esc(r.name)}</b> on ENS`, "ok");
+    renderAll();
+    renderWallet();
+  } catch (e) {
+    $("claim-msg").textContent = errText(e);
+    btn.disabled = false;
+  }
+});
 
 async function withdraw(btn) {
   try {
