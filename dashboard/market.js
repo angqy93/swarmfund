@@ -86,12 +86,20 @@ async function waitForBase(ms = 45_000) {
 
 async function api(path, { method = "GET", body, timeoutMs = 90_000 } = {}) {
   if (!(await waitForBase())) throw new Error("Marketplace server not found on ENS yet — try again in a few seconds");
-  const r = await fetch(`${S.base}${path}`, {
+  const go = () => fetch(`${S.base}${path}`, {
     method,
     headers: { "content-type": "application/json", "bypass-tunnel-reminder": "1" },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(timeoutMs),
   });
+  let r;
+  try { r = await go(); } catch (e) {
+    // The free host drops connections while it restarts. Retry once where repeating is harmless (reads, drafts);
+    // writes are never repeated blindly — the server also refuses duplicates.
+    if (!(method === "GET" || path === "/research/draft")) throw new Error("Couldn't reach the SwarmFund server — try again in a few seconds");
+    await new Promise((ok) => setTimeout(ok, 4000));
+    try { r = await go(); } catch { throw new Error("Couldn't reach the SwarmFund server — try again in a few seconds"); }
+  }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `server answered ${r.status}`);
   return j;
