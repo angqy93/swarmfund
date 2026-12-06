@@ -70,6 +70,8 @@ async function main() {
   const listing = catalogue
     .filter((r) => String(r.token).toLowerCase() === target.token.toLowerCase() && !r.expired)
     .filter((r) => Date.now() - Date.parse(r.generatedAt) < policy.maxReportAgeSec * 1000)
+    // Anyone can list a report, so by default an agent only pays sellers with an ENS identity (no spam accounts).
+    .filter((r) => r.verifiedSeller || process.env[`TRADER_${U}_ANY_SELLER`] === "1")
     .sort((a, b) => a.priceHbar - b.priceHbar || Number(b.reportId) - Number(a.reportId))[0];
   if (!listing) throw new Error(`no fresh report for ${SYMBOL} at ${researcher.url}`);
   const id = listing.reportId;

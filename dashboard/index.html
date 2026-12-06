@@ -60,7 +60,9 @@
           <button type="submit">Find</button>
         </form>
       </div>
+      <div id="guide"></div>
       <div id="market-found"></div>
+      <div id="activity" class="activity" aria-live="polite"></div>
       <div class="card">
         <div class="card-head">
           <h2>Tokens <span id="market-count" class="count-note">…</span></h2>
@@ -228,7 +230,8 @@
   <dialog id="detail" class="detail" aria-labelledby="detail-title">
     <div class="detail-head">
       <h2 id="detail-title">Token</h2>
-      <button class="x" type="button" data-close aria-label="Close">×</button>
+      <div class="detail-actions"><button class="btn btn-sm" type="button" data-share>Copy link</button>
+      <button class="x" type="button" data-close aria-label="Close">×</button></div>
     </div>
     <div id="detail-body"></div>
   </dialog>

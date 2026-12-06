@@ -115,7 +115,7 @@ async function fetchEvents() {
       let p = null;
       try { p = EVENTS.parseLog({ topics: log.topics, data: log.data }); } catch { /* not one of ours (e.g. Withdrawn) */ }
       if (!p) continue;
-      const e = { name: p.name, tx: log.transaction_hash };
+      const e = { name: p.name, tx: log.transaction_hash, at: log.timestamp ? Number(String(log.timestamp).split(".")[0]) * 1000 : null };
       p.fragment.inputs.forEach((inp, i) => { e[inp.name] = p.args[i]; });
       e.reportId = String(e.reportId);
       out.push(e);

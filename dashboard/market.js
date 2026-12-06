@@ -3,7 +3,7 @@
 // in this browser; the researcher server only hosts reports and never sees your key.
 // Chain data (reports, buyers, rebates) arrives from app.js through the "sf:data" event.
 import { hbar, esc, priceAt } from "./lib/model.js";
-import { reportHash, deliveryMessage, draftMessage, sellerReport, marketRows, myActivity } from "./lib/report.js";
+import { reportHash, deliveryMessage, draftMessage, sellerReport, marketRows, myActivity, evidenceSigner, activityFeed, rebatesByReport, newRebates } from "./lib/report.js";
 
 const cfg = window.SWARMFUND_CONFIG;
 const { ethers } = window;
@@ -28,6 +28,7 @@ const S = {
   // ENS (resolved in app.js) is the source of truth; config's URL only bridges the first seconds after load.
   reports: [], hcs: [], ens: new Map(), base: cfg.researcherUrl ?? null, loaded: false,
   wallet: null, provider: null, balance: null, earnings: 0n,
+  verified: new Set(), // sellers with an ENS identity (the host vouches; ENS lookups add to it)
   sellerNames: new Map(), // seller address → ENS name the host vouches for (fallback when ENS lookups are slow)
   choose: null, // report id pre-selected in the "choose & confirm" panel
   hosted: null, // Set of report ids the host can deliver (from its catalogue); null until known
@@ -47,11 +48,15 @@ const ago = (d) => {
   return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(d).toLocaleDateString();
 };
 const txUrl = (h) => `https://hashscan.io/testnet/transaction/${h}`;
-const who = (addr) => {
+// who(addr): a name or short address, linking to that account's seller page. seller=true adds the verified / new-seller badge.
+const who = (addr, seller = false) => {
   if (isMe(addr)) return `<b class="you">you</b>`;
+  return `<a class="seller-link" href="#s/${esc(addr)}" data-seller="${esc(addr)}">${whoInner(addr, seller)}</a>`;
+};
+const whoInner = (addr, seller = true) => {
   const name = addr && (S.ens.get(addr.toLowerCase()) ?? S.sellerNames.get(addr.toLowerCase()));
-  return name ? `<span class="ens-name" title="${esc(addr)}">${esc(name.split(".")[0])}<span class="ens-parent">.${esc(name.split(".").slice(1).join("."))}</span></span>`
-    : `<span class="mono" title="${esc(addr)}">${esc(short(addr))}</span>`;
+  return name ? `<span class="ens-name" title="${esc(addr)}">${esc(name.split(".")[0])}<span class="ens-parent">.${esc(name.split(".").slice(1).join("."))}</span></span>${seller ? ` <span class="badge-ok" title="Seller has an ENS identity">✓ verified</span>` : ""}`
+    : `<span class="mono" title="${esc(addr)}">${esc(short(addr))}</span>${seller ? ` <span class="badge-new" title="No ENS identity: anyone can create a new wallet">new seller</span>` : ""}`;
 };
 const riskBadge = (r) => (r ? `<span class="risk risk-${esc(r.toLowerCase())}">${esc(r)}</span>` : "");
 const lock = `<span class="locked" title="Buy the report to see the verdict">🔒 locked</span>`;
@@ -102,7 +107,10 @@ async function refreshHosted() {
   try {
     const list = await api("/reports", { timeoutMs: 60_000 });
     S.hosted = new Set(list.map((r) => String(r.reportId)));
-    for (const r of list) if (r.sellerEns && r.seller) S.sellerNames.set(r.seller.toLowerCase(), r.sellerEns);
+    for (const r of list) {
+      if (r.sellerEns && r.seller) S.sellerNames.set(r.seller.toLowerCase(), r.sellerEns);
+      if (r.verifiedSeller && r.seller) S.verified.add(r.seller.toLowerCase());
+    }
     renderAll();
   } catch { /* server asleep: keep the last known set */ }
   return S.hosted;
@@ -211,7 +219,7 @@ async function useWallet(key) {
   S.balance = null; S.earnings = 0n; S.choose = null;
   loadCache();
   renderAll();
-  if (S.wallet) refreshBalance();
+  if (S.wallet) { refreshBalance(); checkRebates(); }
 }
 
 function disconnect() {
@@ -263,9 +271,20 @@ async function unlock(r) {
 
 // ------------------------------------------------------------------ tabs
 const TABS = ["market", "sell", "wallet", "live"];
-const current = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "market");
+// Deep links: #t/SAFE opens a token, #s/0x… a seller (both on the market tab).
+const linked = () => { const m = location.hash.match(/^#([ts])\/(.+)$/); return m ? { kind: m[1], key: decodeURIComponent(m[2]) } : null; };
+const current = () => (linked() ? "market" : TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "market");
+function openLinked() {
+  const l = linked();
+  if (!l || !S.loaded) return;
+  const key = l.kind === "s" ? `seller:${l.key}` : l.key;
+  if (S.detail === key && $("detail").open) return;
+  if (l.kind === "t" && !findRow(l.key)) return;
+  openDetail(key, { fromLink: true });
+}
 function showTab() {
   const t = current();
+  openLinked();
   for (const x of TABS) $(`tab-${x}`).hidden = x !== t;
   document.querySelectorAll(".tab").forEach((a) => a.setAttribute("aria-current", a.dataset.tab === t ? "page" : "false"));
   if (t === "wallet") renderWallet();
@@ -275,7 +294,7 @@ window.addEventListener("hashchange", showTab);
 
 // ------------------------------------------------------------------ market table
 function rows() {
-  return marketRows(cfg.tokens ?? [], S.reports, { me: me(), owned: owned(), hosted: S.hosted });
+  return marketRows(cfg.tokens ?? [], S.reports, { me: me(), owned: owned(), hosted: S.hosted, verified: S.verified });
 }
 
 function renderMarket() {
@@ -287,7 +306,7 @@ function renderMarket() {
     const mine = row.mine[0];
     const verdict = mine && cache[mine.reportId] ? riskBadge(cache[mine.reportId].report.riskLevel) : mine ? `<span class="muted small">owned</span>` : row.best ? lock : "—";
     const research = row.best
-      ? `${row.liveCount} live report${row.liveCount > 1 ? "s" : ""}${row.sellers > 1 ? `, ${row.sellers} sellers` : ""}<br><span class="muted small">latest by ${who(row.latest.researcher)}</span>`
+      ? `${row.liveCount} live report${row.liveCount > 1 ? "s" : ""}${row.sellers > 1 ? `, ${row.sellers} sellers` : ""}<br><span class="muted small">latest by ${who(row.latest.researcher, true)}</span>`
       : `<span class="muted">no report for sale</span>`;
     const action = mine ? `<button class="btn btn-sm" data-open="${esc(row.token ?? row.symbol)}">Open</button>`
       : row.best ? `<button class="btn btn-sm btn-quiet" data-buy="${esc(row.best.reportId)}">Buy for ${hbar(row.best.currentPrice)} HBAR</button>`
@@ -309,9 +328,14 @@ function findRow(key) {
 }
 
 // ------------------------------------------------------------------ token detail dialog
-function openDetail(key, { keepChoice = false } = {}) {
+function openDetail(key, { keepChoice = false, fromLink = false } = {}) {
   if (!keepChoice) S.choose = null;
   S.detail = key;
+  if (!fromLink) {
+    const k = String(key);
+    const row = !k.startsWith("seller:") && findRow(k);
+    history.replaceState(null, "", k.startsWith("seller:") ? `#s/${k.slice(7)}` : `#t/${encodeURIComponent(row?.symbol ?? k)}`);
+  }
   renderDetail();
   if (!$("detail").open) $("detail").showModal();
 }
@@ -322,6 +346,7 @@ function scheduleText(r) {
 }
 
 function renderDetail() {
+  if (String(S.detail ?? "").startsWith("seller:")) return renderSeller(S.detail.slice(7));
   const row = findRow(S.detail);
   if (!row) { $("detail-body").innerHTML = `<p class="muted">Token not found.</p>`; return; }
   $("detail-title").innerHTML = `${esc(row.symbol)} <span class="muted">${esc(row.name)}</span>`;
@@ -337,7 +362,7 @@ function renderDetail() {
     const c = cache[r.reportId];
     return `<article class="rep ${r.expired ? "rep-expired" : ""}">
       <header>
-        <div><b>Report #${esc(r.reportId)}</b> by ${who(r.researcher)} <span class="muted small">· ${esc(ago(r.at))}</span></div>
+        <div><b>Report #${esc(r.reportId)}</b> by ${who(r.researcher, true)} <span class="muted small">· ${esc(ago(r.at))}</span></div>
         <div>${c ? riskBadge(c.report.riskLevel) : mine ? "" : lock}</div>
       </header>
       <p class="muted small">${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"}, seller earned ${hbar(r.researcherRevenue)} HBAR
@@ -350,16 +375,18 @@ function renderDetail() {
           : `<button class="btn btn-sm btn-gold" data-buy="${esc(r.reportId)}">Buy for ${hbar(r.currentPrice)} HBAR</button>`}
         ${r.tx ? `<a class="tx" href="${txUrl(r.tx)}" target="_blank" rel="noopener">on HashScan ↗</a>` : ""}
       </div>
+      ${miniChart(r)}
       <div class="rep-body" id="rep-${esc(r.reportId)}">${c ? reportView(c) : ""}</div>
     </article>`;
   }).join("");
   const buyable = reports.filter((r) => !own.has(String(r.reportId)) && !r.expired && isHosted(r.reportId) && !isMe(r.researcher))
-    .sort((a, b) => (a.currentPrice < b.currentPrice ? -1 : a.currentPrice > b.currentPrice ? 1 : Number(b.reportId) - Number(a.reportId)));
+    .sort((a, b) => (S.verified.has(String(b.researcher).toLowerCase()) - S.verified.has(String(a.researcher).toLowerCase()))
+      || (a.currentPrice < b.currentPrice ? -1 : a.currentPrice > b.currentPrice ? 1 : Number(b.reportId) - Number(a.reportId)));
   const pick = S.choose && buyable.find((r) => String(r.reportId) === String(S.choose)) ? String(S.choose) : null;
   const chooser = pick ? `<form id="choose" class="choose">
       <h3>Choose a report to buy</h3>
       ${buyable.map((r) => `<label class="opt"><input type="radio" name="pick" value="${esc(r.reportId)}" ${String(r.reportId) === pick ? "checked" : ""}>
-        <span><b>Report #${esc(r.reportId)}</b> by ${who(r.researcher)}, <span class="muted">${esc(ago(r.at))}</span><br>
+        <span><b>Report #${esc(r.reportId)}</b> by ${who(r.researcher, true)}, <span class="muted">${esc(ago(r.at))}</span><br>
         <span class="small muted">${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"} so far, you'd be buyer #${r.nextPurchase}, later buyers pay ${hbar(priceAt(r.p0, r.pMin, r.step, r.nextPurchase + 1))} → ${hbar(priceAt(r.p0, r.pMin, r.step, r.nextPurchase + 2))}</span></span>
         <b class="opt-price">${hbar(r.currentPrice)} HBAR</b></label>`).join("")}
       <p class="small" id="choose-sum"></p>
@@ -376,6 +403,100 @@ function renderDetail() {
       <button class="btn btn-sm" data-request="${esc(row.token ?? row.symbol)}">Ask the researcher agent for a fresh report</button>
       <a class="btn btn-sm" href="#sell" data-sell="${esc(row.token ?? row.symbol)}">Sell your own report</a>
     </div>`;
+}
+
+/** Small price-schedule chart: what each buyer paid (gold), what came back to them (green), what's next (outline). */
+function miniChart(r) {
+  const n = Math.max(6, r.buyers.length + 3);
+  const W = 520, H = 92, base = H - 18, top = 14, max = Number(r.p0) / 1e8 || 1;
+  const slot = W / n, bw = Math.min(30, slot * 0.6);
+  const y = (v) => base - (v / max) * (base - top);
+  let g = "";
+  for (let i = 1; i <= n; i++) {
+    const x = slot * (i - 1) + (slot - bw) / 2, b = r.buyers[i - 1];
+    if (b) {
+      const paid = Number(b.paid) / 1e8, net = Number(b.net) / 1e8;
+      g += `<rect class="mc-net" x="${x}" y="${y(net)}" width="${bw}" height="${base - y(net)}" rx="2"/>`;
+      if (paid > net) g += `<rect class="mc-reb" x="${x}" y="${y(paid)}" width="${bw}" height="${y(net) - y(paid)}" rx="2"/>`;
+      g += `<text x="${x + bw / 2}" y="${y(paid) - 3}">${fmtH(net)}</text>`;
+    } else {
+      const p = Number(priceAt(r.p0, r.pMin, r.step, i)) / 1e8, next = i === r.buyers.length + 1;
+      g += `<rect class="${next ? "mc-next" : "mc-sched"}" x="${x}" y="${y(p)}" width="${bw}" height="${base - y(p)}" rx="2"/><text x="${x + bw / 2}" y="${y(p) - 3}">${next ? "you " : ""}${fmtH(p)}</text>`;
+    }
+    g += `<text class="mc-x" x="${x + bw / 2}" y="${H - 4}">#${i}</text>`;
+  }
+  return `<svg class="minichart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Price per buyer for report ${esc(r.reportId)}">${g}</svg>
+    <p class="mc-legend muted"><i class="sw sw-net"></i>net cost <i class="sw sw-reb"></i>paid back <i class="sw sw-sched"></i>upcoming price</p>`;
+}
+
+/** A seller's public record: what they listed, who bought, what they earned. */
+function renderSeller(addr) {
+  const a = addr.toLowerCase();
+  const mine = S.reports.filter((r) => String(r.researcher).toLowerCase() === a && r.symbol);
+  const buyers = mine.reduce((n, r) => n + r.buyers.length, 0);
+  const revenue = mine.reduce((n, r) => n + r.researcherRevenue, 0n);
+  const tokens = [...new Set(mine.map((r) => r.symbol))];
+  const verified = S.verified.has(a);
+  $("detail-title").innerHTML = `Seller ${whoInner(addr)}`;
+  $("detail-body").innerHTML = `
+    <p class="small"><a class="mono" href="https://hashscan.io/testnet/account/${esc(addr)}" target="_blank" rel="noopener">${esc(addr)}</a></p>
+    <div class="stats">
+      <div><b>${mine.length}</b><span>reports</span></div><div><b>${tokens.length}</b><span>tokens</span></div>
+      <div><b>${buyers}</b><span>sales</span></div><div><b class="gold">${hbar(revenue)}</b><span>HBAR earned</span></div>
+    </div>
+    <div class="explain small">${verified
+      ? "<b>Verified seller</b>: has an ENS identity. Trading agents buy from verified sellers by default."
+      : "<b>New seller</b>: no ENS identity yet, so trading agents skip their reports. Every finding in their reports is still signed by the SwarmFund analyser — only the verdict and note are theirs."}</div>
+    ${mine.length ? `<table class="mini"><thead><tr><th>Token</th><th>Report</th><th class="num">Buyers</th><th class="num">Earned</th><th></th></tr></thead><tbody>
+      ${mine.slice().reverse().slice(0, 30).map((r) => `<tr><td><b>${esc(r.symbol)}</b></td><td>#${esc(r.reportId)} <span class="muted small">${esc(ago(r.publishedAt ?? r.at))}</span></td>
+        <td class="num">${r.buyers.length}</td><td class="num gold">${hbar(r.researcherRevenue)}</td>
+        <td><button class="btn btn-sm" data-open="${esc(r.token ?? r.symbol)}">Token</button></td></tr>`).join("")}</tbody></table>`
+      : `<p class="muted">No labelled reports yet.</p>`}`;
+}
+
+// ------------------------------------------------------------------ guide, activity, "you got paid back"
+function renderGuide() {
+  let hidden = false;
+  try { hidden = localStorage.getItem("sf.guide.v1") === "hidden"; } catch { /* */ }
+  if (hidden) { $("guide").innerHTML = ""; return; }
+  const a = myActivity(S.reports, me());
+  const has = Boolean(me()), funded = has && (S.balance ?? 0) > 0, bought = a.bought.length > 0, back = a.rebates > 0n;
+  const step = (n, done, title, text, action = "") => `<li class="${done ? "done" : ""}"><span class="n">${done ? "✓" : n}</span><div><b>${title}</b><p class="muted small">${text}</p>${done ? "" : action}</div></li>`;
+  $("guide").innerHTML = `<section class="guide card" aria-label="Getting started">
+    <ol>
+      ${step(1, funded, "Get a wallet + free test HBAR", "Lives in this browser. No install, no real money.", has ? `<button class="btn btn-sm" data-faucet>Get test HBAR</button>` : `<button class="btn btn-sm btn-gold" data-create>Create wallet</button>`)}
+      ${step(2, bought, "Buy a safety report", "Pick a token below. The verdict unlocks the moment you pay — checked against Hedera.")}
+      ${step(3, back, back ? `Paid back <span class="green">${hbar(a.rebates)} HBAR</span>` : "Get paid back", "Every later buyer pays you a share, up to what you paid. Buy early, pay least.")}
+    </ol>
+    <button class="x" type="button" data-dismiss-guide aria-label="Hide the guide">×</button>
+  </section>`;
+}
+
+function renderActivity() {
+  const feed = activityFeed(S.reports, 5);
+  $("activity").innerHTML = feed.length ? `<span class="act-live"><span class="dot"></span>Live</span>` + feed.map((i) => {
+    const r = i.report, link = `<a href="#t/${encodeURIComponent(r.symbol)}" data-open="${esc(r.token ?? r.symbol)}">${esc(r.symbol)}</a>`;
+    return i.kind === "buy"
+      ? `<span class="act-item">${who(i.buyer)} bought the ${link} report for <b>${hbar(i.paid)}</b>${i.rebatePool > 0n ? ` · earlier buyers got <b class="green">${hbar(i.rebatePool)}</b> back` : ""} <time>${esc(ago(i.at))}</time></span>`
+      : `<span class="act-item">${who(r.researcher, true)} listed a ${link} report <time>${esc(ago(i.at))}</time></span>`;
+  }).join("") : "";
+}
+
+/** Tell the user when later buyers paid them back since their last visit. */
+function checkRebates() {
+  if (!me() || !S.loaded) return;
+  const key = `sf.seen.v1:${me().toLowerCase()}`;
+  const now = rebatesByReport(S.reports, me());
+  let before = null;
+  try { before = JSON.parse(localStorage.getItem(key) || "null"); } catch { /* */ }
+  if (before) {
+    const gained = newRebates(before, now, S.reports);
+    if (gained.length) {
+      const total = gained.reduce((s, g) => s + g.gained, 0n);
+      toast(`💸 You were paid back <b class="green">${hbar(total)} HBAR</b>: new buyers arrived on ${gained.map((g) => `<b>${esc(g.symbol)}</b>`).join(", ")}. Withdraw it in My wallet.`, "ok");
+    }
+  }
+  try { localStorage.setItem(key, JSON.stringify(Object.fromEntries(Object.entries(now).map(([k, v]) => [k, v.toString()])))); } catch { /* */ }
 }
 
 const METRIC_LABEL = {
@@ -407,7 +528,8 @@ function reportView({ report: rp, verified }) {
   return `<div class="report-view">
     <p class="verdict">Verdict ${riskBadge(rp.riskLevel)} <span class="muted small">score ${esc(rp.riskScore ?? "—")}/100, ${esc(ago(rp.generatedAt))}</span></p>
     <p class="checks small"><span class="${verified.hash ? "green" : "red"}">${verified.hash ? "✓" : "✗"} matches the fingerprint on Hedera</span>
-      <span class="${verified.signature ? "green" : "red"}">${verified.signature ? "✓" : "✗"} signed by the seller</span></p>
+      <span class="${verified.signature ? "green" : "red"}">${verified.signature ? "✓" : "✗"} signed by the seller</span>
+      ${m.analyser ? (() => { const by = evidenceSigner(ethers, rp); return by ? `<span class="green">✓ findings signed by the analyser (${who(by)})</span>` : `<span class="red">✗ findings not backed by the analyser</span>`; })() : ""}</p>
     ${rp.analystNote ? `<blockquote class="note">“${esc(rp.analystNote)}”<cite>— seller's note</cite></blockquote>` : ""}
     ${rp.summary ? `<p><span class="muted small">${m.analyser ? "Analyser summary" : "Summary"}:</span> ${plain(rp.summary)}</p>` : ""}
     ${overruled}
@@ -704,7 +826,7 @@ async function withdraw(btn) {
 
 // ------------------------------------------------------------------ one click handler for everything
 document.addEventListener("click", (ev) => {
-  const t = ev.target.closest("[data-buy],[data-open],[data-request],[data-unlock],[data-sell],[data-create],[data-faucet],[data-withdraw],[data-copy],[data-reveal],[data-forget],[data-close],[data-cancel],[data-disconnect],[data-reconnect],[data-remove],#wallet-chip");
+  const t = ev.target.closest("[data-buy],[data-open],[data-request],[data-unlock],[data-sell],[data-create],[data-faucet],[data-withdraw],[data-copy],[data-reveal],[data-forget],[data-close],[data-cancel],[data-disconnect],[data-reconnect],[data-remove],[data-share],[data-seller],[data-dismiss-guide],#wallet-chip");
   if (!t) return;
   const d = t.dataset;
   if (d.buy) { ev.stopPropagation(); return chooseReport(d.buy); }
@@ -719,6 +841,9 @@ document.addEventListener("click", (ev) => {
   if (d.copy) { navigator.clipboard?.writeText(d.copy); return toast("Address copied"); }
   if ("reveal" in d) { $("key-out").textContent = S.wallet.privateKey; return; }
   if ("disconnect" in d) return disconnect();
+  if (d.seller) { ev.preventDefault(); ev.stopPropagation(); return openDetail(`seller:${d.seller}`); }
+  if ("share" in d) { navigator.clipboard?.writeText(location.href); return toast("Link copied — it opens this page directly"); }
+  if ("dismissGuide" in d) { try { localStorage.setItem("sf.guide.v1", "hidden"); } catch { /* */ } return renderGuide(); }
   if (d.reconnect) { const w = savedWallets().find((x) => x.address === d.reconnect); return w && useWallet(w.key); }
   if (d.remove) {
     if (!confirm("Remove this wallet from this browser? Without its private key it can't be recovered.")) return;
@@ -747,11 +872,14 @@ document.addEventListener("submit", (ev) => {
   } catch { toast("That isn't a valid private key.", "bad"); }
 });
 $("detail").addEventListener("click", (ev) => { if (ev.target === $("detail")) $("detail").close(); }); // click outside
+$("detail").addEventListener("close", () => { S.choose = null; S.detail = null; if (linked()) history.replaceState(null, "", "#market"); });
 
 // ------------------------------------------------------------------ data from app.js
 function renderAll() {
   renderChip();
   renderMarket();
+  renderGuide();
+  renderActivity();
   if (current() === "wallet") renderWallet();
   if (current() === "sell") renderSellMine();
   if ($("detail").open) { renderDetail(); updateChooseSummary(); }
@@ -760,12 +888,15 @@ function renderAll() {
 window.addEventListener("sf:data", (ev) => {
   const { reports, hcs, ensByAddress, base } = ev.detail;
   S.reports = reports; S.hcs = hcs; S.ens = ensByAddress; S.loaded = true;
+  for (const a of ensByAddress.keys()) S.verified.add(a);
   if (base && base !== S.base) { S.base = base; wakeServer(); }
   renderAll();
+  checkRebates();
+  openLinked();
 });
 
 showTab();
-loadWallet().then(() => { renderAll(); refreshBalance(); }).catch(() => renderAll());
+loadWallet().then(() => { renderAll(); refreshBalance(); checkRebates(); }).catch(() => renderAll());
 setInterval(refreshBalance, 20_000);
 setInterval(refreshHosted, 30_000);
 refreshHosted();
