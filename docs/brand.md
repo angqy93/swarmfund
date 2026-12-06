@@ -25,3 +25,10 @@ The more bees share it, the cheaper it is for each one, and the bee who made it 
 3. Beta buys, price drops, gamma buys at 6. Alpha has been paid back twice.
 4. Beta refuses the scam-like token.
 5. The Hedera log shows every decision, including the skip.
+
+## Palette (design pass, 6 Dec)
+Two warm colours that belong together, plus one contrast colour:
+- **Honey `#f5b544`**: brand, prices, primary actions (Unlock, Check token, Confirm).
+- **Ember `#d9822b`**: depth and secondary warmth (backgrounds, the 3D hive's shadow side).
+- **Teal `#2dd4bf`** (contrast): only for what is good for the user: money paid back, verified sellers, LOW risk, SWAP, live.
+- Red `#f87171` is semantic only: HIGH risk, REFUSE, errors.

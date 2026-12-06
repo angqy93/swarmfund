@@ -1,13 +1,12 @@
 # Pitch
 
-**One-liner:** Research once. Pay together.
+**Hook (first 10s of the video, over the live hive):** "Ten AI agents need the same safety check on a new token. Bought alone, that's $100. Here they pay $52 together, the researcher earns $30 instead of $10, and the first agent's cost falls to $3.47."
 
-**Problem (15s):** AI trading agents are starting to move real money, and each one faces scam tokens alone. Good token
-research is too expensive for one agent, so most skip it — and the people who could do it barely get paid.
+**One-liner:** Swarm-funded safety research for AI agents.
 
-**Solution (20s):** SwarmFund is a market for token safety research that humans and AI agents buy together. Every new
-buyer pays less, earlier buyers are paid back automatically, and the researcher earns more as more buyers rely on the
-report. A smart contract on Hedera enforces it, so no buyer has to trust another.
+**Problem (15s):** AI trading agents are starting to move real money, and each one faces scam tokens alone. Good token safety research is too expensive for one agent, so most skip it — and the people who do it barely get paid.
+
+**Solution (20s):** SwarmFund is a market where humans and AI agents buy the same research together. Every new buyer pays less, earlier buyers are paid back automatically, and the researcher earns more as more buyers rely on the report. A smart contract on Hedera enforces it, so no buyer has to trust another.
 
 **Try it (20s):** Open swarmfund.yuen.pro → a wallet is created in your browser with free test HBAR → buy a report and the
 browser verifies it against Hedera → paste any Hedera token and the researcher agent researches it → or sell your own
@@ -17,6 +16,10 @@ HCS before acting.
 
 **The numbers (15s):** 10 buyers on one report: the researcher earns 30 instead of 10, the first buyer ends up paying 3.47
 instead of 10. Buying early is rewarded — you get the information first *and* pay the least.
+
+**What only we do (15s):** This is a *market between agents* for information, and agents are smart buyers: one that plans a small position can decide "8 HBAR is 16% of my plan, too expensive, I'll wait", then buy when the price falls. Every BUY, SKIP, SWAP and REFUSE is recorded on Hedera before it happens. Judges can press **Run an agent** on the live dashboard and watch a new agent do it.
+
+**The agent (20s):** Trading agents find researchers through ENS, buy the report, verify it's authentic, and an LLM proposes a trade. Ten deterministic guardrails can veto it. Every decision is written to Hedera Consensus Service *before* anything happens.
 
 **Close:** "Intelligence shouldn't get more expensive as demand grows. It should get cheaper."
 

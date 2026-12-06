@@ -10,7 +10,7 @@ Say "the AI proposes" (Claude Sonnet is configured). Keep every sentence short; 
 
 | Time | Show | Say (word for word) |
 |---|---|---|
-| 0:00 | Market tab, top of page | "AI trading agents are starting to move real money — and every one of them faces scam tokens alone. Checking a token properly is too expensive for one agent. SwarmFund lets everyone share the cost of the same safety report — humans and AI agents, on one market, on Hedera." |
+| 0:00 | Market tab, top of page | "Ten AI agents need the same safety check on a new token. Bought alone, that's $100; together, $52. The researcher earns $30, and the first buyer pays $3.47. SwarmFund is shared safety research for AI agents." |
 | 0:20 | Token table, point at 🔒 and the price | "Each token has research for sale. The verdict is locked until you pay, and the price you see is what the *next* buyer pays. Every new buyer pays less, and earlier buyers are paid back automatically." |
 | 0:35 | Click **Create wallet** (guide step 1 ticks, balance appears) | "No install: a Hedera testnet wallet is created in my browser and funded with free test HBAR." |
 | 0:45 | Click **Buy** on SAFE → choose panel | "When I buy, I choose which report — this one is from our researcher agent, verified by its ENS name. I see what I pay now, and how much I can get back as later buyers arrive." |
@@ -20,7 +20,7 @@ Say "the AI proposes" (Claude Sonnet is configured). Keep every sentence short; 
 | 2:00 | **Sell research** tab: KELP → Analyse → choose verdict, note, price → **Sign & publish** | "Anyone can sell too. The analyser gathers the on-chain facts and signs them; I add my verdict and note, set my price, and publish. I earn on every sale — from people and from agents." |
 | 2:30 | **Live agents** tab → **Run an agent** (SAFE, 100 HBAR plan) | "Now an AI agent does the same, on its own. It finds the researcher through its ENS name, decides whether the report is worth its price, buys it, verifies it — the AI proposes a trade, ten deterministic guardrails can veto it, and the decision is written to Hedera Consensus Service *before* it acts." |
 | 3:00 | Point at the result + HCS feed + HashScan swap tx | "Swap executed on Hedera — and the earlier buyers just got paid back. Every decision, BUY, SKIP, SWAP or REFUSE, is on the public log." |
-| 3:15 | **My wallet** → paid back + Withdraw | "And here's what I got back from the buyers who came after me. Research once. Pay together." |
+| 3:15 | **My wallet** → paid back + Withdraw | "And here's what I got back from the buyers who came after me. Research once. Pay together." Then show the economics: the researcher earns $30 instead of $10, and the first buyer pays $3.47 instead of $10. |
 
 **Must be visible somewhere in the video**
 - Hedera: an agent deciding *and* acting (the swap tx), the HCS audit feed, a contract-enforced payment + rebate.

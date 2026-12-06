@@ -72,7 +72,7 @@ const who = (addr) => {
   const name = addr && ensByAddress.get(addr.toLowerCase());
   if (!name) return `<span class="mono" title="${esc(addr)}">${esc(short(addr))}</span>`;
   const dot = name.indexOf(".");
-  return `<span class="ens-name" title="${esc(name)} · ${esc(addr)}">${esc(dot > 0 ? name.slice(0, dot) : name)}${dot > 0 ? `<span class="ens-parent">${esc(name.slice(dot))}</span>` : ""}</span>`;
+  return `<span class="ens-name" title="${esc(name)}, ${esc(addr)}">${esc(dot > 0 ? name.slice(0, dot) : name)}${dot > 0 ? `<span class="ens-parent">${esc(name.slice(dot))}</span>` : ""}</span>`;
 };
 
 /** Re-render a container only when its data changed, so animations and hover state don't reset every 10s. */
@@ -168,20 +168,121 @@ async function resolveProfile(name) {
 function renderEconomics(reports) {
   const e = economics(reports);
   for (const el of document.querySelectorAll("[data-kpi]")) countTo(el, hbarNum(e[el.dataset.kpi]));
-  $("kpi-purchases").textContent = `${e.purchases} purchase${e.purchases === 1 ? "" : "s"} · ${reports.length} report${reports.length === 1 ? "" : "s"}`;
+  $("kpi-purchases").textContent = `${e.purchases} purchase${e.purchases === 1 ? "" : "s"}, ${reports.length} report${reports.length === 1 ? "" : "s"}`;
   const f = e.firstBuyer;
   const line = !reports.length ? "Waiting for the researcher agent to publish…"
     : !f ? "Reports are live. Waiting for the first agent to buy…"
-    : f.paid === f.net ? `First buyer paid <em class="gold">${fmt(hbarNum(f.paid))} HBAR</em>. Every new buyer now pays them back.`
-    : `First buyer paid ${fmt(hbarNum(f.paid))} HBAR — net cost now <em class="green">${fmt(hbarNum(f.net))} HBAR</em>, <em class="green">${f.savedPct}% saved</em>.`;
+    : f.paid === f.net ? `First buyer paid <em>${fmt(hbarNum(f.paid))} HBAR</em>. Every new buyer now pays them back.`
+    : `First buyer paid ${fmt(hbarNum(f.paid))} HBAR — net cost now <em>${fmt(hbarNum(f.net))} HBAR</em>, ${f.savedPct}% saved.`;
   render("hero-line", line, () => line);
 }
 
+// Hero hive: the most-bought report as a honeycomb. Centre = researcher, ring = buyers #1–#10,
+// honey drops flow from the newest buyer back to earlier buyers (rebates) and to the researcher.
+const HIVE_D = 76; // distance between neighbouring cell centres (pointy-top hex, radius 44)
+const HIVE_SLOTS = [[1, 180], [1, 120], [1, 60], [1, 0], [1, -60], [1, -120], [2, 180], [2, 0], [2, -120], [2, -60]];
+const hexPath = (cx, cy, r = 42) => `M${[0, 1, 2, 3, 4, 5].map((k) => {
+  const a = (Math.PI / 180) * (60 * k - 90);
+  return `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`;
+}).join("L")}Z`;
+// ENS name if ENS confirms it; agents launched from the "Run an agent" button have none, so they are guests.
+const hiveName = (addr) => {
+  const n = addr && ensByAddress.get(addr.toLowerCase());
+  return n ? n.split(".")[0].slice(0, 10) : "guest";
+};
+
+// 3D hive (three.js), loaded on demand; the flat SVG stays as the backup when WebGL or the CDN is unavailable.
+let hive3d = null;
+let lastHiveReports = [];
+const hasWebGL = (() => { try { return Boolean(document.createElement("canvas").getContext("webgl2")); } catch { return false; } })();
+if (hasWebGL) {
+  import("./lib/hive3d.js")
+    .then((m) => { hive3d = m.createHive3D($("hive-3d"), { reduceMotion }); renderHive(lastHiveReports); })
+    .catch((e) => console.warn("3D hive unavailable, using the flat hive:", e.message));
+}
+
+function renderHive(reports) {
+  lastHiveReports = reports;
+  const r = reports.reduce((best, x) => (!best || x.buyers.length >= best.buyers.length ? x : best), null);
+  const has = Boolean(r && r.buyers.length);
+  const use3d = Boolean(hive3d && has);
+  $("hive-3d").hidden = !use3d;
+  $("hive-flat").hidden = use3d;
+  const key = [r, [...ensByAddress]];
+  if (!has) {
+    render("hive-flat", key, () => `<p class="hive-cap">The hive appears when the first agent buys research.</p>`);
+    render("hive-cap", key, () => "");
+    return;
+  }
+  const W = 520, cx = W / 2, cy = 152;
+  const at = ([ring, deg]) => [cx + ring * HIVE_D * Math.cos((deg * Math.PI) / 180), cy - ring * HIVE_D * Math.sin((deg * Math.PI) / 180)];
+  const shown = Math.min(HIVE_SLOTS.length, r.buyers.length + (r.expired ? 0 : 2)); // buyers + the next two prices
+  // One description of the hive, drawn flat (SVG) or in 3D.
+  const cells = [{ x: cx, y: cy, kind: "res", name: "researcher", value: `+${fmt(hbarNum(r.researcherRevenue))}`, amount: hbarNum(r.researcherRevenue) }];
+  HIVE_SLOTS.slice(0, shown).forEach((slot, i) => {
+    const [x, y] = at(slot), n = i + 1, b = r.buyers[i];
+    if (b) cells.push({ x, y, kind: n === 1 ? "first" : "bought", name: hiveName(b.buyer), value: fmt(hbarNum(b.net)), amount: hbarNum(b.net), b });
+    else {
+      const price = hbarNum(priceAt(r.p0, r.pMin, r.step, n));
+      cells.push({ x, y, kind: n === r.buyers.length + 1 ? "next" : "later", name: n === r.buyers.length + 1 ? "next" : "then", value: fmt(price), amount: 0 });
+    }
+  });
+  // Honey drops: newest buyer → each earlier buyer it rebated, and → the researcher (indexes into cells).
+  const last = Math.min(r.buyers.length, HIVE_SLOTS.length);
+  const dropPairs = r.buyers.slice(0, last - 1).map((b, i) => (b.rebates > 0n ? [last, i + 1] : null)).filter(Boolean);
+  dropPairs.push([last, 0]);
+
+  const back = r.buyers.reduce((s, b) => s + b.rebates, 0n);
+  render("hive-cap", [key, use3d], () => `<b>${esc(r.symbol ?? "Report")} report #${esc(r.reportId)}</b>: ${r.buyers.length} agent${r.buyers.length === 1 ? "" : "s"} share it, and ${hbar(back)} HBAR has gone back to earlier buyers. ${use3d ? "Column height is what each agent really paid." : "Each cell shows what that agent really paid."}`);
+  $("hive").setAttribute("aria-label", `${r.symbol ?? "Report"} report #${r.reportId}: ${r.buyers.length} buyers, ${hbar(back)} HBAR paid back to earlier buyers, researcher earned ${hbar(r.researcherRevenue)} HBAR`);
+
+  if (use3d) {
+    if (lastKey.hive3d === keyOf(key)) return;
+    lastKey.hive3d = keyOf(key);
+    const top = Math.max(...cells.map((c) => c.amount), 1);
+    hive3d.update({
+      cells: cells.map((c, i) => ({
+        key: c.b ? c.b.buyer : `${c.kind}-${i}`,
+        x: (c.x - cx) / HIVE_D, z: (c.y - cy) / HIVE_D, kind: c.kind, name: c.name, value: c.value,
+        h: c.kind === "next" || c.kind === "later" ? 0.05 : 0.2 + 1.6 * (c.amount / top),
+      })),
+      drops: reduceMotion ? [] : dropPairs,
+    });
+    return;
+  }
+
+  render("hive-flat", key, () => {
+    // Shapes first, then the moving drops, then the text, so drops pass *under* the numbers.
+    let shapes = "", texts = "";
+    for (const c of cells) {
+      const cls = { res: "cell-res", first: "cell-first", bought: "cell-bought", next: "cell-next", later: "cell-later" }[c.kind];
+      const tip = c.b ? `<title>${esc(c.name)} (${esc(c.b.buyer)}): paid ${hbar(c.b.paid)}, got back ${hbar(c.b.rebates)}, net ${hbar(c.b.net)} HBAR</title>` : "";
+      shapes += `<path class="cell ${cls}" d="${hexPath(c.x, c.y)}">${tip}</path>`;
+      const [tn, tv] = c.kind === "res" ? ["t-res", "t-res"] : c.b ? ["t-name", "t-val"] : ["t-sched", "t-sched"];
+      texts += `<text class="${tn}" x="${c.x}" y="${c.y - (c.kind === "res" ? 4 : 6)}">${esc(c.name)}</text>
+        <text class="${tv}" x="${c.x}" y="${c.y + 14}">${esc(c.value)}</text>`;
+    }
+    let drops = "";
+    if (!reduceMotion) {
+      drops = dropPairs.map(([from, to], i) => {
+        const f = cells[from], t = cells[to];
+        const d = Math.hypot(t.x - f.x, t.y - f.y) || 1, ux = (t.x - f.x) / d, uy = (t.y - f.y) / d, k = 30;
+        const path = `M${(f.x + ux * k).toFixed(1)} ${(f.y + uy * k).toFixed(1)} L${(t.x - ux * k).toFixed(1)} ${(t.y - uy * k).toFixed(1)}`;
+        return `<circle class="drop" r="4"><animateMotion dur="1.8s" begin="${(i * 0.45).toFixed(2)}s" repeatCount="indefinite" path="${path}"/></circle>`;
+      }).join("");
+    }
+    // Crop the frame to the rows actually drawn, so a young hive doesn't float in empty space.
+    const ys = cells.map((c) => c.y);
+    const top = Math.min(...ys) - 50, height = Math.max(...ys) + 50 - top;
+    return `<svg viewBox="0 ${top.toFixed(0)} ${W} ${height.toFixed(0)}" role="img" aria-hidden="true">${shapes}${drops}${texts}</svg>`;
+  });
+}
+
 function priceChart(r) {
-  const n = Math.max(10, r.buyers.length + 1);
-  const W = 640, H = 210, padX = 8, top = 26, base = H - 26;
+  // Buyers so far + the next two prices; the chart keeps its natural size instead of stretching empty slots.
+  const n = r.buyers.length + 2;
+  const padX = 8, slot = 72, bw = 44, W = padX * 2 + slot * n, H = 210, top = 26, base = H - 26;
   const max = hbarNum(r.p0);
-  const slot = (W - padX * 2) / n, bw = Math.min(42, slot * 0.62);
   const y = (v) => base - (v / max) * (base - top);
   let bars = "";
   for (let i = 1; i <= n; i++) {
@@ -193,7 +294,8 @@ function priceChart(r) {
       bars += `<g class="bar" style="--d:${i * 60}ms">
         <rect class="b-net" x="${x}" y="${y(net)}" width="${bw}" height="${base - y(net)}" rx="3"/>
         ${paid > net ? `<rect class="b-reb" x="${x}" y="${y(paid)}" width="${bw}" height="${y(net) - y(paid)}" rx="3"/>` : ""}
-        <text class="v" x="${x + bw / 2}" y="${y(paid) - 7}">${fmt(net)}</text></g>`;
+        <text class="v v-paid" x="${x + bw / 2}" y="${y(paid) - 7}">paid ${fmt(paid)}</text>
+        ${base - y(net) >= 24 ? `<text class="v v-net" x="${x + bw / 2}" y="${y(net) + 17}">${fmt(net)}</text>` : ""}</g>`;
     } else {
       const next = i === r.buyers.length + 1 && !r.expired;
       bars += `<g class="${next ? "next" : "sched"}">
@@ -203,11 +305,11 @@ function priceChart(r) {
     bars += `<text class="x" x="${x + bw / 2}" y="${H - 8}">#${i}</text>`;
   }
   const label = `Price schedule for report ${r.reportId}: ${r.buyers.map((b) => `buyer ${b.number} paid ${hbar(b.paid)}, net ${hbar(b.net)}`).join("; ") || "no buyers yet"}. Next price ${hbar(r.currentPrice)} HBAR.`;
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><line class="axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}</svg>`;
+  return `<div class="chart-scroll"><svg class="chart" viewBox="0 0 ${W} ${H}" style="width:${W}px" role="img" aria-label="${esc(label)}"><line class="axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}</svg></div>`;
 }
 
 function reportCard(r) {
-  const risk = r.risk ? `<span class="risk risk-${esc(r.risk.toLowerCase())}">${esc(r.risk)} risk${r.score != null ? ` · ${esc(r.score)}` : ""}</span>` : `<span class="risk">risk —</span>`;
+  const risk = r.risk ? `<span class="risk risk-${esc(r.risk.toLowerCase())}">${esc(r.risk)} risk${r.score != null ? `, ${esc(r.score)}` : ""}</span>` : `<span class="risk">risk —</span>`;
   const status = r.expired ? `<span class="pill pill-muted">expired</span>`
     : `<span class="pill">now <b>${hbar(r.currentPrice)} HBAR</b> for buyer #${r.nextPurchase}</span>`;
   const rows = r.buyers.map((b) => `<tr>
@@ -220,7 +322,7 @@ function reportCard(r) {
       <div class="report-title">${icon("file")}<h3>${esc(r.symbol ?? "Unknown token")}</h3><span class="muted">report #${esc(r.reportId)}</span>${risk}</div>
       <div class="report-meta">${status}${txLink(r.tx, "published")}</div>
     </header>
-    <p class="muted small">by ${who(r.researcher)} · researcher earned <b class="gold">${hbar(r.researcherRevenue)} HBAR</b></p>
+    <p class="muted small">by ${who(r.researcher)}, researcher earned <b class="gold">${hbar(r.researcherRevenue)} HBAR</b></p>
     ${priceChart(r)}
     <ul class="legend" aria-hidden="true"><li><i class="sw sw-net"></i>Net cost</li><li><i class="sw sw-reb"></i>Rebated back</li><li><i class="sw sw-sched"></i>Scheduled price</li></ul>
     ${r.buyers.length ? `<div class="table-wrap"><table>
@@ -246,20 +348,23 @@ function guardrailGrid(failed = [], checks = GUARDRAILS) {
     `<li class="${bad.has(g) ? "fail" : "pass"}" title="${g}">${icon(bad.has(g) ? "x" : "check", "i i-xs")}<span>${esc(CHECK_LABEL[g] ?? g)}</span></li>`).join("")}</ul>`;
 }
 
+// HCS keeps the agent's exact words forever; for display, hide the raw error inside an "AI unavailable" fallback.
+const plainReason = (r) => String(r ?? "").replace(/^AI unavailable \(.*?\); rules-only: /s, "AI was unavailable, so the rules decided: ");
+
 function feedItem(h, isNew) {
   const b = h.body;
   const sig = h.verified ? `<span class="sig ok" title="Signature matches the agent wallet">${icon("shield", "i i-xs")}signed</span>`
     : `<span class="sig bad" title="Signature does not match — anyone can post to this topic">unverified</span>`;
   let kind = "", title = "", body = "";
   if (b.type === "REPORT_PUBLISHED") {
-    kind = "pub"; title = `${who(b.agent)} published a <b>${esc(b.symbol)}</b> report · <span class="risk risk-${esc(String(b.risk).toLowerCase())}">${esc(b.risk)}</span>`;
-    body = `<p class="muted small">report #${esc(b.reportId)} · risk score ${esc(b.score)} ${txLink(b.tx)}</p>`;
+    kind = "pub"; title = `${who(b.agent)} published a <b>${esc(b.symbol)}</b> report, <span class="risk risk-${esc(String(b.risk).toLowerCase())}">${esc(b.risk)}</span>`;
+    body = `<p class="muted small">report #${esc(b.reportId)}, risk score ${esc(b.score)} ${txLink(b.tx)}</p>`;
   } else if (b.type === "DECISION") {
     const swap = b.action === "SWAP";
     kind = swap ? "swap" : "refuse";
     title = `${who(b.agent)} decided <span class="act act-${swap ? "swap" : "refuse"}">${esc(b.action)}</span> on <b>${esc(b.symbol)}</b>`;
-    body = `<p class="reason">“${esc(b.reason)}”</p>
-      <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)}${b.conf != null ? ` (${Math.round(Number(b.conf) * 100)}% conf.)` : ""} · ${esc(b.risk)} risk · ${esc(b.size)} HBAR</p>
+    body = `<p class="reason">“${esc(plainReason(b.reason))}”</p>
+      <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)}${b.conf != null ? ` (${Math.round(Number(b.conf) * 100)}% conf.)` : ""}, ${esc(b.risk)} risk, ${esc(b.size)} HBAR</p>
       ${guardrailGrid(Array.isArray(b.failed) ? b.failed : [])}`;
   } else if (b.type === "RESEARCH") {
     const buy = b.action === "BUY";
@@ -267,8 +372,8 @@ function feedItem(h, isNew) {
     title = buy
       ? `${who(b.agent)} <span class="act act-buy">bought</span> the <b>${esc(b.symbol)}</b> report for <b class="gold">${esc(b.price)} HBAR</b>`
       : `${who(b.agent)} <span class="act act-skip">skipped</span> the <b>${esc(b.symbol)}</b> report at <b>${esc(b.price)} HBAR</b> — waiting for the price to fall`;
-    body = `<p class="reason">“${esc(b.reason)}”</p>
-      <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)} · report #${esc(b.reportId)}</p>
+    body = `<p class="reason">“${esc(plainReason(b.reason))}”</p>
+      <p class="muted small">${esc(b.model)} proposed ${esc(b.proposed)}, report #${esc(b.reportId)}</p>
       ${guardrailGrid(Array.isArray(b.failed) ? b.failed : [], RESEARCH_CHECKS)}`;
   } else if (b.type === "OUTCOME") {
     const ok = b.status === "EXECUTED";
@@ -286,12 +391,38 @@ function feedItem(h, isNew) {
     <div class="ev-side"><time datetime="${h.at.toISOString()}">${timeAgo(h.at)}</time>${sig}<span class="seq">#${h.sequence}</span></div></li>`;
 }
 
+// Routine report publishing comes in bursts (one per token): fold each burst by the same agent into one
+// line, so the agents' decisions are what the feed shows first.
+function feedWithGroups(hcs, prev) {
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (run.length === 1) out.push(feedItem(run[0], prev && !prev.has(run[0].sequence)));
+    else if (run.length > 1) {
+      const h = run[0];
+      out.push(`<li class="ev ev-pub"><span class="ev-icon">${icon("file")}</span>
+        <div class="ev-main"><p class="ev-title">${who(h.body.agent)} published ${run.length} reports on ${[...new Set(run.map((x) => x.body.symbol))].map((sym) => `<b>${esc(sym)}</b>`).join(", ")}</p></div>
+        <div class="ev-side"><time datetime="${h.at.toISOString()}">${timeAgo(h.at)}</time></div></li>`);
+    }
+    run = [];
+  };
+  for (const h of hcs) {
+    const groupable = h.body.type === "REPORT_PUBLISHED" && h.verified; // a forged entry must never hide inside a signed group
+    if (groupable && (!run.length || run[0].body.agent === h.body.agent)) { run.push(h); continue; }
+    flush();
+    if (groupable) run.push(h);
+    else out.push(feedItem(h, prev && !prev.has(h.sequence)));
+  }
+  flush();
+  return out.join("");
+}
+
 let seenSeq = null; // first render shows everything without the "new" flash
 function renderFeed(hcs) {
   const prev = seenSeq;
   seenSeq = new Set(hcs.map((h) => h.sequence));
   render("feed", [hcs, [...ensByAddress], Math.floor(Date.now() / 60000)], () => (hcs.length
-    ? hcs.map((h) => feedItem(h, prev && !prev.has(h.sequence))).join("")
+    ? feedWithGroups(hcs, prev)
     : `<li>${empty("scroll", "No agent activity yet", "Decisions appear here the moment an agent writes them to Hedera Consensus Service.")}</li>`));
   return prev ? hcs.filter((h) => !prev.has(h.sequence)).length : 0;
 }
@@ -322,7 +453,7 @@ function renderPipeline(hcs) {
     `<li class="step ${state(i)}" style="--i:${i}"><span class="step-icon">${icon(ic)}</span><span class="step-t">${t}</span><span class="step-s">${sub}</span></li>`).join(""));
   const actClass = { SWAP: "swap", REFUSE: "refuse", BUY: "buy", SKIP: "skip" };
   $("pipe-latest").innerHTML = last
-    ? `Latest: ${who(last.body.agent)} → <span class="act act-${actClass[last.body.action] ?? "refuse"}">${esc(last.body.action)}</span> ${last.body.type === "RESEARCH" ? "report on " : ""}${esc(last.body.symbol)} · ${timeAgo(last.at)}`
+    ? `Latest: ${who(last.body.agent)} → <span class="act act-${actClass[last.body.action] ?? "refuse"}">${esc(last.body.action)}</span> ${last.body.type === "RESEARCH" ? "report on " : ""}${esc(last.body.symbol)}, ${timeAgo(last.at)}`
     : "No decisions yet";
 }
 
@@ -372,7 +503,7 @@ async function refreshDemoStatus() {
     st.textContent = s.busy ? "Another agent is running — watch the feed"
       : s.runsLeft <= 0 ? "Demo budget used up — thanks for trying!"
       : s.cooldownSec > 0 ? `Ready again in ${s.cooldownSec}s`
-      : `Ready · ${s.runsLeft} runs left`;
+      : `Ready, ${s.runsLeft} runs left`;
   } catch {
     btn.disabled = true;
     st.textContent = "One-click runs are offline right now — the feed below is still live";
@@ -449,6 +580,7 @@ async function refresh() {
   if (ev.status === "fulfilled") {
     const reports = buildReports(ev.value, msgs.filter((h) => h.verified), Math.floor(Date.now() / 1000));
     renderEconomics(reports);
+    renderHive(reports);
     renderReports(reports);
     // Share one fetch with the market / sell / wallet views (market.js).
     window.dispatchEvent(new CustomEvent("sf:data", { detail: { reports, hcs: msgs, ensByAddress, base: demo.base } }));
@@ -457,10 +589,10 @@ async function refresh() {
   if (hcs.status === "fulfilled") { fresh = renderFeed(msgs); renderPipeline(msgs); } else fail("feed", "the HCS feed", hcs.reason);
   const ok = ev.status === "fulfilled" && hcs.status === "fulfilled";
   document.body.classList.toggle("is-stale", !ok);
-  $("status").textContent = ok ? `Live · updated ${new Date().toLocaleTimeString()}${fresh ? ` · ${fresh} new event${fresh > 1 ? "s" : ""}` : ""}` : "Reconnecting…";
+  $("status").textContent = ok ? `Live, updated ${new Date().toLocaleTimeString()}${fresh ? `, ${fresh} new event${fresh > 1 ? "s" : ""}` : ""}` : "Reconnecting…";
 }
 
-$("tryit-token").innerHTML = (cfg?.tokens ?? []).map((t) => `<option value="${esc(t.symbol)}"${t.symbol === "SAFE" ? " selected" : ""}>${esc(t.symbol)} · ${esc(t.name ?? t.symbol)}</option>`).join("");
+$("tryit-token").innerHTML = (cfg?.tokens ?? []).map((t) => `<option value="${esc(t.symbol)}"${t.symbol === "SAFE" ? " selected" : ""}>${esc(t.symbol)}, ${esc(t.name ?? t.symbol)}</option>`).join("");
 
 // The market tab (market.js) asks for a refresh after the user buys or publishes.
 window.addEventListener("sf:refresh", () => refresh());

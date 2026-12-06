@@ -23,6 +23,7 @@
 - Repo: https://github.com/angqy93/swarmfund
 - Live demo: https://swarmfund.yuen.pro (backup: https://swarmfund-dashboard.vercel.app) · researcher: https://swarmfund.onrender.com
 - Video: _(paste after upload — script in `docs/demo-script.md`)_
+- Cover image: open `dashboard/cover.html` (or `<live dashboard URL>/cover.html`) at 1200×630 and screenshot it
 - Project description for the form: `docs/submission.md`
 - Marketplace on HashScan: https://hashscan.io/testnet/contract/0x6fB09aC2DfE3613b4c103D65937E2f33cda167DF
 - Alpha's swap tx: _(pending B4 — copy from the dashboard feed's "swap transaction" link)_
