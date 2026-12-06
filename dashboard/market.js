@@ -3,7 +3,7 @@
 // in this browser; the researcher server only hosts reports and never sees your key.
 // Chain data (reports, buyers, rebates) arrives from app.js through the "sf:data" event.
 import { hbar, esc, priceAt } from "./lib/model.js";
-import { reportHash, deliveryMessage, draftMessage, sellerReport, marketRows, myActivity } from "./lib/report.js";
+import { reportHash, deliveryMessage, draftMessage, sellerReport, marketRows, myActivity, evidenceSigner } from "./lib/report.js";
 
 const cfg = window.SWARMFUND_CONFIG;
 const { ethers } = window;
@@ -28,6 +28,7 @@ const S = {
   // ENS (resolved in app.js) is the source of truth; config's URL only bridges the first seconds after load.
   reports: [], hcs: [], ens: new Map(), base: cfg.researcherUrl ?? null, loaded: false,
   wallet: null, provider: null, balance: null, earnings: 0n,
+  verified: new Set(), // sellers with an ENS identity (the host vouches; ENS lookups add to it)
   sellerNames: new Map(), // seller address → ENS name the host vouches for (fallback when ENS lookups are slow)
   choose: null, // report id pre-selected in the "choose & confirm" panel
   hosted: null, // Set of report ids the host can deliver (from its catalogue); null until known
@@ -50,8 +51,8 @@ const txUrl = (h) => `https://hashscan.io/testnet/transaction/${h}`;
 const who = (addr) => {
   if (isMe(addr)) return `<b class="you">you</b>`;
   const name = addr && (S.ens.get(addr.toLowerCase()) ?? S.sellerNames.get(addr.toLowerCase()));
-  return name ? `<span class="ens-name" title="${esc(addr)}">${esc(name.split(".")[0])}<span class="ens-parent">.${esc(name.split(".").slice(1).join("."))}</span></span>`
-    : `<span class="mono" title="${esc(addr)}">${esc(short(addr))}</span>`;
+  return name ? `<span class="ens-name" title="${esc(addr)}">${esc(name.split(".")[0])}<span class="ens-parent">.${esc(name.split(".").slice(1).join("."))}</span></span> <span class="badge-ok" title="Seller has an ENS identity">✓ verified</span>`
+    : `<span class="mono" title="${esc(addr)}">${esc(short(addr))}</span> <span class="badge-new" title="No ENS identity: anyone can create a new wallet">new seller</span>`;
 };
 const riskBadge = (r) => (r ? `<span class="risk risk-${esc(r.toLowerCase())}">${esc(r)}</span>` : "");
 const lock = `<span class="locked" title="Buy the report to see the verdict">🔒 locked</span>`;
@@ -102,7 +103,10 @@ async function refreshHosted() {
   try {
     const list = await api("/reports", { timeoutMs: 60_000 });
     S.hosted = new Set(list.map((r) => String(r.reportId)));
-    for (const r of list) if (r.sellerEns && r.seller) S.sellerNames.set(r.seller.toLowerCase(), r.sellerEns);
+    for (const r of list) {
+      if (r.sellerEns && r.seller) S.sellerNames.set(r.seller.toLowerCase(), r.sellerEns);
+      if (r.verifiedSeller && r.seller) S.verified.add(r.seller.toLowerCase());
+    }
     renderAll();
   } catch { /* server asleep: keep the last known set */ }
   return S.hosted;
@@ -275,7 +279,7 @@ window.addEventListener("hashchange", showTab);
 
 // ------------------------------------------------------------------ market table
 function rows() {
-  return marketRows(cfg.tokens ?? [], S.reports, { me: me(), owned: owned(), hosted: S.hosted });
+  return marketRows(cfg.tokens ?? [], S.reports, { me: me(), owned: owned(), hosted: S.hosted, verified: S.verified });
 }
 
 function renderMarket() {
@@ -354,7 +358,8 @@ function renderDetail() {
     </article>`;
   }).join("");
   const buyable = reports.filter((r) => !own.has(String(r.reportId)) && !r.expired && isHosted(r.reportId) && !isMe(r.researcher))
-    .sort((a, b) => (a.currentPrice < b.currentPrice ? -1 : a.currentPrice > b.currentPrice ? 1 : Number(b.reportId) - Number(a.reportId)));
+    .sort((a, b) => (S.verified.has(String(b.researcher).toLowerCase()) - S.verified.has(String(a.researcher).toLowerCase()))
+      || (a.currentPrice < b.currentPrice ? -1 : a.currentPrice > b.currentPrice ? 1 : Number(b.reportId) - Number(a.reportId)));
   const pick = S.choose && buyable.find((r) => String(r.reportId) === String(S.choose)) ? String(S.choose) : null;
   const chooser = pick ? `<form id="choose" class="choose">
       <h3>Choose a report to buy</h3>
@@ -407,7 +412,8 @@ function reportView({ report: rp, verified }) {
   return `<div class="report-view">
     <p class="verdict">Verdict ${riskBadge(rp.riskLevel)} <span class="muted small">score ${esc(rp.riskScore ?? "—")}/100 · ${esc(ago(rp.generatedAt))}</span></p>
     <p class="checks small"><span class="${verified.hash ? "green" : "red"}">${verified.hash ? "✓" : "✗"} matches the fingerprint on Hedera</span>
-      <span class="${verified.signature ? "green" : "red"}">${verified.signature ? "✓" : "✗"} signed by the seller</span></p>
+      <span class="${verified.signature ? "green" : "red"}">${verified.signature ? "✓" : "✗"} signed by the seller</span>
+      ${m.analyser ? (() => { const by = evidenceSigner(ethers, rp); return by ? `<span class="green">✓ findings signed by the analyser (${who(by)})</span>` : `<span class="red">✗ findings not backed by the analyser</span>`; })() : ""}</p>
     ${rp.analystNote ? `<blockquote class="note">“${esc(rp.analystNote)}”<cite>— seller's note</cite></blockquote>` : ""}
     ${rp.summary ? `<p><span class="muted small">${m.analyser ? "Analyser summary" : "Summary"}:</span> ${plain(rp.summary)}</p>` : ""}
     ${overruled}
@@ -760,6 +766,7 @@ function renderAll() {
 window.addEventListener("sf:data", (ev) => {
   const { reports, hcs, ensByAddress, base } = ev.detail;
   S.reports = reports; S.hcs = hcs; S.ens = ensByAddress; S.loaded = true;
+  for (const a of ensByAddress.keys()) S.verified.add(a);
   if (base && base !== S.base) { S.base = base; wakeServer(); }
   renderAll();
 });

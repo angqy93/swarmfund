@@ -31,7 +31,11 @@ export function sellerReport(draft, { seller, riskLevel, note, now = new Date() 
     riskLevel,
     riskScore: draft.riskScore,
     findings: draft.findings,
-    metrics: { ...draft.metrics, analyser: { riskLevel: draft.riskLevel, riskScore: draft.riskScore } },
+    metrics: {
+      ...draft.metrics,
+      // The analyser's own verdict + its signature over the evidence (findings, metrics, summary): proof they weren't invented.
+      analyser: { riskLevel: draft.riskLevel, riskScore: draft.riskScore, at: draft.at ?? null, by: draft.attestation?.by ?? null, signature: draft.attestation?.signature ?? null },
+    },
     summary: draft.summary ?? "",
     researcher: seller,
     researcherEns: null,
@@ -47,7 +51,8 @@ export function sellerReport(draft, { seller, riskLevel, note, now = new Date() 
  * tokens: config tokens (have pools). reports: buildReports() rows (symbol/token from HCS labels).
  * owned: Set of report ids the user bought or sold.
  */
-export function marketRows(tokens, reports, { me = null, owned = new Set(), hosted = null, nowMs = Date.now() } = {}) {
+export function marketRows(tokens, reports, { me = null, owned = new Set(), hosted = null, verified = new Set(), nowMs = Date.now() } = {}) {
+  const isVerified = (r) => verified.has(String(r.researcher).toLowerCase());
   // hosted: Set of report ids the host can still deliver (null = unknown yet). A report whose content is
   // gone can't be sold: it is never shown as the price to pay.
   const sellable = (r) => !r.expired && (!hosted || hosted.has(String(r.reportId)));
@@ -66,7 +71,9 @@ export function marketRows(tokens, reports, { me = null, owned = new Set(), host
   }
   return [...rows.values()].map((row) => {
     const live = row.reports.filter(sellable);
-    const best = [...live].sort((a, b) => (a.currentPrice < b.currentPrice ? -1 : a.currentPrice > b.currentPrice ? 1 : Number(b.reportId) - Number(a.reportId)))[0] ?? null;
+    // Default pick: a verified (ENS) seller first, then the cheapest, then the newest.
+    const best = [...live].sort((a, b) => (isVerified(b) - isVerified(a))
+      || (a.currentPrice < b.currentPrice ? -1 : a.currentPrice > b.currentPrice ? 1 : Number(b.reportId) - Number(a.reportId)))[0] ?? null;
     const latest = [...(hosted ? row.reports.filter((r) => hosted.has(String(r.reportId))) : row.reports)].sort((a, b) => Number(b.reportId) - Number(a.reportId))[0] ?? null;
     const sellers = new Set(row.reports.map((r) => String(r.researcher).toLowerCase()));
     const mine = row.reports.filter((r) => (owned.has(String(r.reportId)) || (me && String(r.researcher).toLowerCase() === me.toLowerCase()))
@@ -101,4 +108,19 @@ export function myActivity(reports, me) {
     rebates: bought.reduce((s, b) => s + b.rebates, 0n),
     sales: sold.reduce((s, r) => s + r.researcherRevenue, 0n),
   };
+}
+
+/** Same evidence definition as agents/src/lib/market-api.mjs (tested to match): what the analyser signed. */
+export function evidenceOf({ token, symbol, name, pool, metrics, findings, riskLevel, riskScore, summary, at }) {
+  const { analyser, ...m } = metrics ?? {};
+  return { token: String(token).toLowerCase(), symbol, name: name ?? symbol, pool: pool ?? null, metrics: m, findings, riskLevel, riskScore, summary: summary ?? "", at };
+}
+/** Address that signed a seller report's analyser evidence, or null. */
+export function evidenceSigner(ethers, report) {
+  const a = report?.metrics?.analyser;
+  if (!a?.signature) return null;
+  try {
+    const e = evidenceOf({ ...report, riskLevel: a.riskLevel, riskScore: a.riskScore, at: a.at });
+    return ethers.verifyMessage(ethers.getBytes(ethers.keccak256(ethers.toUtf8Bytes(canonical(e)))), a.signature);
+  } catch { return null; }
 }

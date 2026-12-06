@@ -9,7 +9,7 @@
 // The user's wallet lives in their browser and signs every transaction itself; this server never holds it.
 import { ethers } from "ethers";
 import { env, hederaProvider, tinybarToHbar, log, serial, HEDERA_RPC_URL } from "./config.mjs";
-import { reportHash } from "./research.mjs";
+import { reportHash, canonical } from "./research.mjs";
 import { researchToken, resolveTokenInput } from "./anytoken.mjs";
 import { summarize } from "./ai.mjs";
 import { submitSigned } from "./hcs.mjs";
@@ -37,6 +37,29 @@ export function limiter(max, windowSec) {
 const clientIp = (req) => String(req.get("x-forwarded-for") || req.ip || "").split(",")[0].trim();
 const str = (v, max) => typeof v === "string" && v.length <= max;
 
+/**
+ * The analyser's evidence for a token: the on-chain facts a seller may not change. The server signs it when it
+ * produces a draft; a seller's report must carry that signature, so a spam seller can't list invented findings —
+ * only their verdict and note are theirs.
+ */
+export function evidenceOf({ token, symbol, name, pool, metrics, findings, riskLevel, riskScore, summary, at }) {
+  const { analyser, ...m } = metrics ?? {};
+  return { token: String(token).toLowerCase(), symbol, name: name ?? symbol, pool: pool ?? null, metrics: m, findings, riskLevel, riskScore, summary: summary ?? "", at };
+}
+export const evidenceHash = (e) => ethers.keccak256(ethers.toUtf8Bytes(canonical(e)));
+
+/** Check a seller report's analyser attestation. Returns an error message, or null if it is genuine and recent. */
+export function checkAttestation(report, analyserAddress, maxAgeSec = 6 * 3600) {
+  const a = report.metrics?.analyser;
+  if (!a?.signature || !a.at) return "report must include the SwarmFund analyser's signed evidence (use Analyse first)";
+  if (Date.now() - Date.parse(a.at) > maxAgeSec * 1000) return "analyser evidence is too old — analyse the token again";
+  const e = evidenceOf({ ...report, riskLevel: a.riskLevel, riskScore: a.riskScore, at: a.at });
+  let signer;
+  try { signer = ethers.verifyMessage(ethers.getBytes(evidenceHash(e)), a.signature); } catch { return "analyser signature invalid"; }
+  if (signer.toLowerCase() !== analyserAddress.toLowerCase()) return "findings or metrics differ from the analyser's evidence";
+  return null;
+}
+
 /** What a seller may put in a report. Returns an error message, or null if the report is acceptable. */
 export function checkReport(report, seller) {
   if (!report || typeof report !== "object") return "report missing";
@@ -54,6 +77,8 @@ export function checkReport(report, seller) {
 
 export function mountMarketApi(app, { dep, market, wallet, store, keep, publishOne, vault, ensName }) {
   const draftLimit = limiter(Number(env("DRAFTS_PER_HOUR", "10")), 3600);
+  const listSellerLimit = limiter(Number(env("LISTINGS_PER_SELLER_PER_HOUR", "5")), 3600);
+  const listIpLimit = limiter(Number(env("LISTINGS_PER_IP_PER_HOUR", "10")), 3600);
   const requestLimit = limiter(Number(env("REQUESTS_PER_HOUR", "6")), 3600);
   const faucetIpLimit = limiter(Number(env("FAUCET_PER_IP_PER_DAY", "4")), 86400);
   const rpcLimit = limiter(600, 60);
@@ -84,6 +109,7 @@ export function mountMarketApi(app, { dep, market, wallet, store, keep, publishO
             standard: r.report.metrics?.standard ?? "ERC-20", contentHash: r.contentHash,
             priceTinybar: price.toString(), priceHbar: tinybarToHbar(price), nextPurchaseNumber: Number(next), expired,
             generatedAt: r.report.generatedAt, seller, sellerEns: seller.toLowerCase() === wallet.address.toLowerCase() ? ensName : null,
+            verifiedSeller: seller.toLowerCase() === wallet.address.toLowerCase(), // ENS-registered researcher
           };
         }));
         catalogue = { at: Date.now(), data: rows.filter(Boolean) };
@@ -128,7 +154,9 @@ export function mountMarketApi(app, { dep, market, wallet, store, keep, publishO
       const cached = draftCache.get(t.token.toLowerCase());
       if (cached && Date.now() - cached.at < 180_000) return res.json(cached.draft);
       const a = await researchToken(token, { provider: hederaProvider(), tokens: dep.tokens, sinceTimestamp: dep.deployedAt });
-      const draft = { ...a, summary: await summarize(a.metrics, a.findings, a.riskLevel) };
+      const base = { ...a, name: a.name ?? a.symbol, pool: a.pool ?? null, summary: await summarize(a.metrics, a.findings, a.riskLevel), at: new Date().toISOString() };
+      const evidenceSig = await wallet.signMessage(ethers.getBytes(evidenceHash(evidenceOf(base))));
+      const draft = { ...base, attestation: { by: wallet.address, signature: evidenceSig } };
       draftCache.set(t.token.toLowerCase(), { at: Date.now(), draft });
       res.json(draft);
     } catch (e) { fail(res, 422, e.shortMessage || e.message); }
@@ -144,8 +172,9 @@ export function mountMarketApi(app, { dep, market, wallet, store, keep, publishO
       const onChain = await market.getReport(id);
       const seller = onChain.researcher;
       if (seller === ethers.ZeroAddress) return fail(res, 404, "report not on-chain");
-      const bad = checkReport(report, seller);
+      const bad = checkReport(report, seller) ?? checkAttestation(report, wallet.address);
       if (bad) return fail(res, 400, bad);
+      if (!listSellerLimit(seller.toLowerCase()) || !listIpLimit(clientIp(req))) return fail(res, 429, "listing limit reached — try again later");
       const contentHash = reportHash(report);
       if (contentHash !== onChain.contentHash) return fail(res, 400, "report does not match the hash published on-chain");
       if (ethers.verifyMessage(ethers.getBytes(contentHash), signature).toLowerCase() !== seller.toLowerCase()) {

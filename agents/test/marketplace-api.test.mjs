@@ -75,3 +75,32 @@ test("limiter allows max hits per window per key", () => {
   const allow = limiter(2, 60);
   assert.deepEqual([allow("a"), allow("a"), allow("a"), allow("b")], [true, true, false, true]);
 });
+
+test("analyser attestation: a seller can change the verdict and note, not the evidence", async () => {
+  const { evidenceOf, evidenceHash, checkAttestation } = await import("../src/lib/market-api.mjs");
+  const { sellerReport } = await import("../../dashboard/lib/report.js");
+  const analyser = ethers.Wallet.createRandom();
+  const base = { symbol: "KELP", name: "Kelp Finance", token: TOKENS[0].token, pool: TOKENS[0].pool, riskLevel: "LOW", riskScore: 0,
+    findings: ["No critical risk indicators found."], metrics: { holders: 7, topHolderPct: 18 }, summary: "Fine.", at: new Date().toISOString() };
+  const draft = { ...base, attestation: { by: analyser.address, signature: await analyser.signMessage(ethers.getBytes(evidenceHash(evidenceOf(base)))) } };
+  // what travels browser → server is JSON
+  const seller = "0x1111111111111111111111111111111111111111";
+  const report = JSON.parse(JSON.stringify(sellerReport(draft, { seller, riskLevel: "HIGH", note: "I disagree" })));
+  assert.equal(checkAttestation(report, analyser.address), null);
+  assert.match(checkAttestation({ ...report, findings: ["Totally safe, buy now!"] }, analyser.address), /differ/);
+  assert.match(checkAttestation({ ...report, metrics: { ...report.metrics, holders: 9000 } }, analyser.address), /differ/);
+  assert.match(checkAttestation(report, ethers.Wallet.createRandom().address), /differ/);
+  const { analyser: _, ...noAtt } = report.metrics;
+  assert.match(checkAttestation({ ...report, metrics: noAtt }, analyser.address), /Analyse first/);
+});
+
+test("browser and server agree on the analyser evidence", async () => {
+  const server = await import("../src/lib/market-api.mjs");
+  const browser = await import("../../dashboard/lib/report.js");
+  const x = { token: "0xAbC", symbol: "S", pool: null, metrics: { a: 1, analyser: { x: 1 } }, findings: ["f"], riskLevel: "LOW", riskScore: 0, at: "t" };
+  assert.deepEqual(browser.evidenceOf(x), server.evidenceOf(x));
+  const w = ethers.Wallet.createRandom();
+  const sig = await w.signMessage(ethers.getBytes(server.evidenceHash(server.evidenceOf(x))));
+  const report = { ...x, metrics: { a: 1, analyser: { riskLevel: "LOW", riskScore: 0, at: "t", signature: sig } } };
+  assert.equal(browser.evidenceSigner(ethers, report), w.address);
+});

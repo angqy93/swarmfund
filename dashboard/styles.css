@@ -415,3 +415,6 @@ details summary { cursor: pointer; color: var(--muted); }
 .opt-price { font-family: var(--mono); white-space: nowrap; }
 .choose { scroll-margin-top: 80px; }
 .wallet-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.badge-ok, .badge-new { font: 600 10.5px var(--mono); padding: 1px 6px; border-radius: 5px; vertical-align: 1px; white-space: nowrap; }
+.badge-ok { color: var(--green); background: var(--green-soft); }
+.badge-new { color: var(--muted); border: 1px solid var(--border-strong); }

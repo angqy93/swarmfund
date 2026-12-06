@@ -25,7 +25,7 @@ test("browser and agent hash a report identically", () => {
 test("sellerReport keeps the analyser verdict next to the seller's", () => {
   const r = sellerReport(draft, { seller: "0xS", riskLevel: "HIGH", note: "" });
   assert.equal(r.riskLevel, "HIGH");
-  assert.deepEqual(r.metrics.analyser, { riskLevel: "LOW", riskScore: 0 });
+  assert.deepEqual(r.metrics.analyser, { riskLevel: "LOW", riskScore: 0, at: null, by: null, signature: null });
   assert.equal(r.analystNote, undefined);
   assert.equal(sellerReport(draft, { seller: "0xS", riskLevel: "LOW", note: "x".repeat(900) }).analystNote.length, 800);
   assert.equal(deliveryMessage("7", "0xABC", 5), "SwarmFund report 7 for 0xabc at 5");
