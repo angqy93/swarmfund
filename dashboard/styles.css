@@ -561,3 +561,14 @@ td.num .muted.small { font-family: var(--font); }
 .badge-ens { font: 600 10.5px var(--mono); padding: 1px 6px; border-radius: 5px; vertical-align: 1px; color: var(--gold); border: 1px solid rgba(245, 181, 68, .4); }
 .claim input { flex: 1; min-width: 140px; font-family: var(--mono); }
 .ens-big { font-size: 22px; }
+
+/* the mechanism, shown before anything else */
+.ladder { list-style: none; margin: 18px 0 20px; padding: 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+.ladder li { display: block; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); font-size: 13px; color: var(--muted); min-width: 120px; }
+.ladder li b { font: 700 22px/1.1 var(--mono); color: var(--gold); }
+.ladder li:nth-child(2) b { font-size: 20px; } .ladder li:nth-child(3) b { font-size: 18px; }
+.ladder li span { display: block; font-size: 12px; margin-top: 4px; }
+.ladder li b { margin-right: 4px; }
+.ladder li:nth-child(2) span, .ladder li:nth-child(3) span { color: var(--green); }
+.ladder .more { display: flex; align-items: center; border-style: dashed; background: none; max-width: 170px; }
+.ladder .more span { color: var(--muted); }

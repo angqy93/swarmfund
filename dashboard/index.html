@@ -48,8 +48,14 @@
     <section id="tab-market" class="tab-panel" aria-labelledby="market-title" hidden>
       <div class="market-hero">
         <div>
-          <h2 id="market-title" class="hero-title">Is this token safe? Buy the research together.</h2>
-          <p class="hero-sub">Every report is sold on-chain at a falling price: each new buyer pays less, and earlier buyers get paid back automatically. Humans and AI agents buy from the same market.</p>
+          <h2 id="market-title" class="hero-title">Research once. Pay together.</h2>
+          <p class="hero-sub">AI trading agents and people share the cost of the same token safety report. Each buyer pays less than the one before, the researcher earns on every sale, and earlier buyers are paid back automatically, enforced by a contract on Hedera.</p>
+          <ol class="ladder" aria-label="Example: price per buyer of one report">
+            <li><b>10</b> HBAR<span>1st buyer</span></li>
+            <li><b>8</b> HBAR<span>2nd buyer: 3.2 goes back to the 1st</span></li>
+            <li><b>6</b> HBAR<span>3rd buyer: 2.4 split among the first two</span></li>
+            <li class="more"><span>…the first buyer ends up paying least</span></li>
+          </ol>
           <form id="market-search" class="search" role="search">
             <label for="market-q" class="sr">Find a token</label>
             <input id="market-q" type="text" autocomplete="off" spellcheck="false" placeholder="Search a token, e.g. SAFE or USDC" />
