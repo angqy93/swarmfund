@@ -50,6 +50,7 @@ How to use this file:
 | B4 | Run traders | ✅ | 16:00 | alpha SAFE → **SWAP** ([tx](https://hashscan.io/testnet/transaction/0xfd260673005a10ab2302a63e6944f1113ea8ff39e3e0ce579e503fe3e72fc402)); beta EXM → **REFUSE** (HIGH risk); gamma SAFE → paid 8 HBAR (not 10) + SWAP ([tx](https://hashscan.io/testnet/transaction/0x7d4de0c4f5dcbd3770a74cab3237a0c3276500d293e15eb20c908ea833a0eb21)). HCS #3–10. Trade size 0.5 HBAR (2 HBAR hit the 3% price-impact guardrail in the 20 HBAR pools — see HCS #3) |
 | B5 | Rebate withdrawal: `npm run withdraw -- --key TRADER_ALPHA_KEY` | ✅ | 16:15 | Alpha withdrew 3.2 HBAR rebate ([tx](https://hashscan.io/testnet/transaction/0xae1ca10458854dd9b8a8a9ceffb6769034ed0d784693c15891d0a9a140a17b74)) |
 | B6 | Unit tests for guardrails + risk scoring | ✅ | — | `agents/test/guardrails.test.mjs`, 13 passing |
+| B7 | Smart buyer: AI decides if a report is worth its price (≤15% of planned position), logged to HCS as RESEARCH before paying | ✅ | 14:00 | Live: gamma skipped EXM at 8 HBAR (HCS #11). Spec: `docs/superpowers/specs/2026-12-06-smart-buyer-design.md` |
 
 ## Member C — Dashboard, demo & submission
 | # | Task | Status | Target (MYT) | Notes |
@@ -73,6 +74,13 @@ How to use this file:
 
 ## 🚧 Blockers
 - Contract tests on Windows: Hardhat native binding missing (npm optional-deps bug) — agent tests unaffected.
+- **C (dashboard, branch HJ) — please do before going public:**
+  1. `dashboard/index.html`: load `ethers@6.17.0` instead of `6.13.4`. The old version can't read ENSv2 names, so the agent cards say "Not registered" (they are registered).
+  2. Show agents by ENS name (alpha/beta/gamma/researcher) instead of `0x963e…`; the page already loads the ENS profiles.
+  3. Plain check names: `risk-acceptable` → "Risk low enough", `price-impact` → "Moves price < 3%", etc.
+  4. New HCS message type `RESEARCH` (action BUY/SKIP, price, reason): show it in the feed, e.g. "gamma skipped the EXM report at 8 HBAR: 16% of its plan".
+  5. Brand: follow `docs/brand.md` (gold as the only accent, hexagons, no violet).
+  6. Video: update `docs/demo-script.md` to the new run order in `agents/README.md` (gamma skips at 8, buys at 6) and say "the agent proposes" unless an AI key is set.
 - _(write here: what's blocked, who can unblock it)_
 
 ## 📝 Decisions log

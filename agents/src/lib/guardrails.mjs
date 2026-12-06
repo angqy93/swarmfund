@@ -11,7 +11,20 @@ export const DEFAULT_POLICY = {
   maxPriceImpactBps: 300,      // 3%
   maxSlippageBps: 100,         // 1% min-out tolerance
   maxReportAgeSec: 3600,       // report must be fresh
+  plannedExposureHbar: 100,    // position the agent plans to build in this token over time (today's trade is the first slice)
+  maxResearchPct: 15,          // research may cost at most this % of the planned position
 };
+
+/** Smart-buyer guardrails: run BEFORE paying for a report. Buy only if every check passes. */
+export function evaluateResearch({ proposal, priceHbar, policy, spentHbar }) {
+  const checks = [];
+  const add = (name, pass, detail) => checks.push({ name, pass: Boolean(pass), detail });
+  const cap = (policy.maxResearchPct / 100) * policy.plannedExposureHbar;
+  add("research-worth-it", priceHbar <= cap, `${priceHbar} HBAR vs max ${cap} HBAR (${policy.maxResearchPct}% of ${policy.plannedExposureHbar} HBAR plan)`);
+  add("within-budget", spentHbar + priceHbar <= policy.budgetHbar, `spent ${spentHbar} + report ${priceHbar} ≤ ${policy.budgetHbar} HBAR`);
+  add("model-approves", proposal.action === "BUY", `model proposed ${proposal.action}`);
+  return { allowed: checks.every((c) => c.pass), checks };
+}
 
 export function evaluate({ chainId, proposal, report, verification, market, policy, spentHbar, alreadyDecided }) {
   const checks = [];
