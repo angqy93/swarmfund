@@ -78,7 +78,7 @@ export function scoreHts(m) {
   if (m.deleted) flag(100, "Token has been deleted.");
   if (m.paused) flag(50, "Token is currently paused: nobody can transfer it.");
   if (m.wipeKey) flag(30, "Issuer holds a wipe key: it can erase tokens from any holder's account.");
-  if (m.supplyKey && m.supplyType === "INFINITE") flag(30, "Issuer can mint without limit (supply key, no supply cap).");
+  if (m.supplyKey && m.supplyType === "INFINITE") flag(20, "Issuer can mint without limit (supply key, no supply cap).");
   else if (m.supplyKey) flag(10, `Issuer can mint up to the ${m.maxSupply} cap (supply key).`);
   if (m.freezeKey) flag(15, "Issuer holds a freeze key: it can freeze any holder's tokens.");
   if (m.pauseKey && !m.paused) flag(10, "Issuer can pause all transfers (pause key).");
@@ -86,6 +86,9 @@ export function scoreHts(m) {
   if (m.customFees) flag(20, `Transfers carry custom fees (${m.customFees}).`);
   if (m.topHolderPct > 50) flag(30, `One account (${m.topHolder}) holds ${m.topHolderPct}% of supply.`);
   else if (m.topHolderPct > 25) flag(15, `Top account (${m.topHolder}) holds ${m.topHolderPct}% of supply.`);
+  if (m.freezeKey || m.wipeKey || m.supplyKey || m.adminKey) {
+    findings.push("Issuer controls like these are normal for regulated stablecoins — they are a risk only if you don't trust the issuer.");
+  }
   if (!findings.length) findings.push("No issuer controls found: no admin, supply, freeze, wipe or pause key, no custom fees, holders spread out.");
   findings.push("No SwarmFund pool for this token: agents can research it but not trade it here.");
   const riskLevel = score >= 50 ? "HIGH" : score >= 25 ? "MEDIUM" : "LOW";
