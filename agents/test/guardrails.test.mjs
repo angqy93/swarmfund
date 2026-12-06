@@ -5,6 +5,7 @@ import { evaluate, DEFAULT_POLICY } from "../src/lib/guardrails.mjs";
 import { scoreRisk, canonical, reportHash, holderBalances } from "../src/lib/research.mjs";
 import { ethers } from "ethers";
 import { fetchRetry } from "../src/lib/config.mjs";
+import { extractJson, decide } from "../src/lib/ai.mjs";
 
 const goodCase = () => ({
   chainId: 296n,
@@ -95,4 +96,43 @@ test("fetchRetry retries tunnel errors but never a real refusal", async () => {
     assert.deepEqual(await run([402]), { status: 402, calls: 1 });
     assert.deepEqual(await run([502]), { status: 502, calls: 4 }); // gives up after 4 tries
   } finally { globalThis.fetch = real; }
+});
+
+test("reads the model's answer even with extra text, fences or bad fields", () => {
+  const ok = extractJson('{"action":"REFUSE","confidence":0.9,"reasoning":"80% in one wallet"} Note: see {risk}');
+  assert.deepEqual(ok, { action: "REFUSE", confidence: 0.9, reasoning: "80% in one wallet" });
+  assert.equal(extractJson('```json\n{"action":"SWAP","confidence":0.7,"reasoning":"ok"}\n```').action, "SWAP");
+  assert.deepEqual(extractJson('{"action":"SWAP","confidence":"high"}'), { action: "SWAP", confidence: 0, reasoning: "(no reason given)" });
+  assert.equal(extractJson('{"action":"SWAP","confidence":7,"reasoning":"x"}').confidence, 1);
+  assert.throws(() => extractJson('{"action":"BUY"}'), /invalid action/);
+  assert.throws(() => extractJson("no json here"), /did not return JSON/);
+});
+
+test("decide: AI gets readable numbers, and falls back to labelled rules when the AI is down", async () => {
+  const real = globalThis.fetch, hadKey = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test-key";
+  const args = {
+    report: { symbol: "SAFE", riskLevel: "LOW", riskScore: 0, findings: [], metrics: {}, generatedAt: new Date().toISOString() },
+    market: { liquidityHbar: 20, tradeSizeHbar: 0.5, priceImpactBps: 272, amountInTinybar: "50000000", expectedOut: "123" },
+    policy: { ...DEFAULT_POLICY }, verification: { hashMatches: true, signatureValid: true },
+  };
+  try {
+    let sent;
+    globalThis.fetch = async (_url, opts) => { sent = JSON.parse(opts.body).messages[0].content;
+      return { ok: true, json: async () => ({ content: [{ text: '{"action":"SWAP","confidence":0.8,"reasoning":"impact 2.72%, pool 20 HBAR"}' }] }) }; };
+    const p = await decide(args);
+    assert.equal(p.action, "SWAP");
+    assert.match(sent, /"priceImpactPct": 2.72/);
+    assert.doesNotMatch(sent, /amountInTinybar|expectedOut/);
+    assert.match(sent, /"signatureValid": true/);
+
+    globalThis.fetch = async () => { throw new Error("overloaded"); };
+    const f = await decide(args);
+    assert.equal(f.action, "SWAP");
+    assert.equal(f.model, "rules-only (AI unavailable)");
+    assert.match(f.reasoning, /AI unavailable \(overloaded\)/);
+  } finally {
+    globalThis.fetch = real;
+    if (hadKey === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = hadKey;
+  }
 });

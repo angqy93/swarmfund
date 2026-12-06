@@ -12,7 +12,7 @@ import {
 } from "./lib/config.mjs";
 import { discoverResearcher } from "./lib/ens.mjs";
 import { reportHash } from "./lib/research.mjs";
-import { decide } from "./lib/ai.mjs";
+import { decide, assertAiConfigured } from "./lib/ai.mjs";
 import { evaluate, DEFAULT_POLICY } from "./lib/guardrails.mjs";
 import { marketSnapshot, executeSwap } from "./lib/venue.mjs";
 import { submitAudit } from "./lib/hcs.mjs";
@@ -41,6 +41,7 @@ const dep = loadDeployment();
 const myEns = process.env[`TRADER_${U}_ENS`] || null;
 
 async function main() {
+  assertAiConfigured(); // before any purchase
   const net = await wallet.provider.getNetwork();
   if (net.chainId !== HEDERA_CHAIN_ID) throw new Error(`refusing to run on chain ${net.chainId}: testnet only`);
   log(AGENT, `wallet ${wallet.address} · policy ${JSON.stringify(policy)}`);
@@ -90,7 +91,7 @@ async function main() {
   const snap = await marketSnapshot({ provider: wallet.provider, pool: delivered.report.pool, tradeSizeHbar: policy.tradeSizeHbar });
 
   // 6. LLM proposes, guardrails decide.
-  const proposal = await decide({ report: delivered.report, market: snap, policy });
+  const proposal = await decide({ report: delivered.report, market: snap, policy, verification });
   const verdict = evaluate({
     chainId: net.chainId, proposal, report: delivered.report, verification, market: snap, policy,
     spentHbar: journal.spentHbar, alreadyDecided: Boolean(journal.decisions[decisionKey]?.executed),
@@ -119,7 +120,16 @@ async function main() {
 
   // 8. Execute or refuse.
   if (action === "SWAP") {
-    const res = await executeSwap({ wallet, pool: delivered.report.pool, market: snap, maxSlippageBps: policy.maxSlippageBps });
+    let res;
+    try {
+      res = await executeSwap({ wallet, pool: delivered.report.pool, market: snap, maxSlippageBps: policy.maxSlippageBps });
+    } catch (e) {
+      // Close the audit trail: a SWAP decision must never be left without an outcome.
+      journal.decisions[decisionKey] = { ...journal.decisions[decisionKey], executed: false, error: e.shortMessage || e.message };
+      saveJournal();
+      await submitAudit(dep.hcsTopic, wallet, { type: "OUTCOME", ens: myEns, reportId: id, symbol: SYMBOL, status: "FAILED", error: String(e.shortMessage || e.message).slice(0, 200) });
+      throw e;
+    }
     journal.spentHbar += policy.tradeSizeHbar;
     journal.decisions[decisionKey] = { ...journal.decisions[decisionKey], executed: true, tx: res.txHash };
     saveJournal();
