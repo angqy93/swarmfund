@@ -131,7 +131,14 @@ app.get("/reports/:id", async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-if (process.argv.includes("--publish")) await publishAll();
+// Open the port first: hosts like Render fail a deploy that doesn't listen quickly,
+// and publishing (analysis + 2 transactions + HCS per token) can take a minute.
+const port = Number(env("RESEARCHER_PORT", process.env.PORT || "8787"));
+app.listen(port, () => log(AGENT, `${ensName} serving reports on :${port} (public URL ${publicUrl})`));
+
+if (process.argv.includes("--publish")) {
+  try { await publishAll(); } catch (e) { log(AGENT, `⚠ publish failed: ${e.message} — serving existing reports`); }
+}
 
 // Traders refuse reports older than 1 hour, so during judging republish on a timer.
 const ri = process.argv.indexOf("--republish-min");
@@ -140,5 +147,3 @@ if (republishMin > 0) {
   log(AGENT, `republishing fresh reports every ${republishMin} min`);
   setInterval(() => publishAll().catch((e) => log(AGENT, `⚠ republish failed: ${e.message}`)), republishMin * 60_000);
 }
-const port = Number(env("RESEARCHER_PORT", process.env.PORT || "8787"));
-app.listen(port, () => log(AGENT, `${ensName} serving reports on :${port} (public URL ${publicUrl})`));
