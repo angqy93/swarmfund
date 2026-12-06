@@ -339,10 +339,97 @@ function agentCard(p) {
 }
 
 function renderAgents(profiles) {
+  const researcher = profiles.find((p) => p.role === "researcher" && /^https:\/\//.test(p.url ?? ""));
+  demo.base = researcher ? researcher.url.replace(/\/+$/, "") : null; // discovered via ENS, not hard-coded
   ensByAddress = new Map();
   for (const p of profiles) for (const a of [p.address, p.hederaEvm]) if (a) ensByAddress.set(a.toLowerCase(), p.name);
   render("agents", profiles, () => profiles.map(agentCard).join(""));
 }
+
+// ------------------------------------------------------------------ one-click agent run
+// The researcher's ENS `url` record points at its server; with `--demo` it can launch a fresh agent.
+const demo = { base: null, runId: null, timer: null };
+const tunnelHeaders = { "bypass-tunnel-reminder": "1" }; // skip localtunnel's browser reminder page
+
+async function demoFetch(path, opts = {}) {
+  const r = await fetch(`${demo.base}${path}`, { ...opts, headers: { ...tunnelHeaders, ...(opts.headers || {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { body: j });
+  return j;
+}
+
+async function refreshDemoStatus() {
+  const btn = $("tryit-run"), st = $("tryit-status");
+  if (demo.runId) return; // a run in progress owns the controls
+  if (!demo.base) { btn.disabled = true; st.textContent = "Researcher not found on ENS yet…"; return; }
+  try {
+    const s = await demoFetch("/demo/status");
+    btn.disabled = s.busy || s.cooldownSec > 0 || s.runsLeft <= 0;
+    st.textContent = s.busy ? "Another agent is running — watch the feed"
+      : s.runsLeft <= 0 ? "Demo budget used up — thanks for trying!"
+      : s.cooldownSec > 0 ? `Ready again in ${s.cooldownSec}s`
+      : `Ready · ${s.runsLeft} runs left`;
+  } catch {
+    btn.disabled = true;
+    st.textContent = "One-click runs are offline right now — the feed below is still live";
+  }
+}
+
+const OUTCOME = {
+  SWAP: ["ok", "Bought the report and <b>swapped</b>: the AI proposed it and all 10 guardrails passed."],
+  REFUSE: ["bad", "Bought the report and <b>refused to trade</b>: a guardrail or the AI said no."],
+  SKIP: ["", "<b>Skipped</b> the report: too expensive for its plan. It will wait for the price to fall."],
+  ERROR: ["bad", "The run hit an error — see the log."],
+};
+
+function renderRun(r) {
+  $("tryit-out").hidden = false;
+  const lines = r.lines.slice(-40).map((l) => {
+    const cls = /✓|SWAP executed|bought report/.test(l) ? "ok" : /✗|REFUSED|error|SKIPPED/.test(l) ? "bad" : /proposed|ENS |report #/.test(l) ? "hi" : "";
+    const html = esc(l).replace(/https:\/\/hashscan\.io\/testnet\/transaction\/(0x[0-9a-fA-F]{64})/g,
+      (_, h) => `<a href="https://hashscan.io/testnet/transaction/${h}" target="_blank" rel="noopener">tx ${h.slice(0, 10)}…</a>`);
+    return `<li class="${cls}">${html}</li>`;
+  }).join("");
+  $("tryit-log").innerHTML = lines;
+  $("tryit-log").scrollTop = $("tryit-log").scrollHeight;
+  const done = r.state === "done" || r.state === "failed";
+  const [cls, text] = OUTCOME[r.outcome] ?? ["", ""];
+  $("tryit-result").className = `tryit-result ${cls}`;
+  $("tryit-result").innerHTML = done
+    ? `<span class="mono">${esc(r.agent)}</span> (plans ${esc(r.plannedExposureHbar)} HBAR, ${esc(r.token)}): ${text || "finished."}`
+    : `<span class="mono">${esc(r.agent)}</span> is ${r.state === "funding" ? "getting its wallet funded" : "deciding"}…`;
+}
+
+async function pollRun() {
+  try {
+    const r = await demoFetch(`/demo/runs/${demo.runId}`);
+    renderRun(r);
+    if (r.state === "done" || r.state === "failed") {
+      demo.runId = null;
+      refresh(); // pull the new purchase + HCS decisions into the page right away
+      refreshDemoStatus();
+      return;
+    }
+  } catch { /* tunnel hiccup: keep polling */ }
+  demo.timer = setTimeout(pollRun, 1500);
+}
+
+$("tryit-run").addEventListener("click", async () => {
+  const token = document.querySelector('input[name="tok"]:checked').value;
+  const plan = document.querySelector('input[name="plan"]:checked').value;
+  $("tryit-run").disabled = true;
+  $("tryit-status").textContent = "Starting…";
+  try {
+    const r = await demoFetch(`/demo/run?token=${token}&plan=${plan}`, { method: "POST" });
+    demo.runId = r.id;
+    $("tryit-status").textContent = "Running live on Hedera testnet";
+    renderRun(r);
+    pollRun();
+  } catch (e) {
+    $("tryit-status").textContent = e.message;
+    setTimeout(refreshDemoStatus, 3000);
+  }
+});
 
 // ------------------------------------------------------------------ loop
 const fail = (id, what, e) => {
@@ -352,6 +439,7 @@ const fail = (id, what, e) => {
 async function refresh() {
   const evP = fetchEvents(), hcsP = fetchHcs(), agP = fetchAgents();
   await agP.then(renderAgents, (e) => fail("agents", "ENS profiles", e)); // first, so names label everything else
+  refreshDemoStatus();
   const [ev, hcs] = await Promise.allSettled([evP, hcsP]);
   const msgs = hcs.status === "fulfilled" ? hcs.value : [];
   if (ev.status === "fulfilled") {

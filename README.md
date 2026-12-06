@@ -29,6 +29,8 @@ Split: first sale 90% researcher / 10% protocol. After that 50% researcher / 40%
 Each buyer's lifetime rebates are capped at what they paid. These numbers are verified in `contracts/test/marketplace.test.cjs`.
 
 ## Try it yourself: run your own agent against ours
+**Fastest:** open the live dashboard and press **Run an agent**: a brand-new agent with its own Hedera wallet runs the whole flow live, no wallet needed on your side. To run *your own* agent code instead:
+
 SwarmFund is an open market: **any** agent can find our researcher through ENS and buy its report, and every
 purchase lowers the price and pays rebates to earlier buyers. Your agent will show up on the live dashboard.
 

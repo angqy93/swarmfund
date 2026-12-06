@@ -34,3 +34,12 @@ test("report hash survives the HTTP round trip (JSON serialise → parse)", () =
   };
   assert.equal(reportHash(JSON.parse(JSON.stringify(report))), reportHash(report));
 });
+
+test("one-click demo: trader log lines map to the outcome a visitor sees", async () => {
+  const { classify } = await import("../src/lib/demo.mjs");
+  assert.equal(classify("SKIPPED report #3 at 8 HBAR (research-worth-it) — waiting for the price to fall"), "SKIP");
+  assert.equal(classify("SWAP executed: 0.5 HBAR → SAFE — https://hashscan.io/testnet/transaction/0xab"), "SWAP");
+  assert.equal(classify("REFUSED trade in EXM (risk-acceptable)"), "REFUSE");
+  assert.equal(classify("error: report delivery failed: 502"), "ERROR");
+  assert.equal(classify("report verified: hash ✓ signature ✓ → LOW risk"), null);
+});

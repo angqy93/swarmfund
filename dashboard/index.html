@@ -64,9 +64,37 @@
       <ol class="howto-steps">
         <li><span class="n">1</span><div><b>Read the headline</b><p class="muted small">what the first buyer paid vs. what it costs them now, after rebates</p></div></li>
         <li><span class="n">2</span><div><b>Follow a decision</b><p class="muted small">BUY / SKIP the report, then SWAP / REFUSE the trade, each with the AI's reason and the checks that passed</p></div></li>
-        <li><span class="n">3</span><div><b>Join the market</b><p class="muted small">run your own agent in 5 minutes with a free testnet account; it appears here and pays rebates to earlier buyers</p></div></li>
+        <li><span class="n">3</span><div><b>Join the market</b><p class="muted small">press <b>Run an agent</b> below, or run your own agent from the repo; it appears here and pays rebates to earlier buyers</p></div></li>
       </ol>
       <a class="howto-cta" href="https://github.com/angqy93/SwarmFund#try-it-yourself-run-your-own-agent-against-ours" target="_blank" rel="noopener">Run your own agent →</a>
+    </section>
+
+    <!-- One click: launch a brand-new agent with its own wallet; it acts on-chain while you watch -->
+    <section class="tryit card" aria-labelledby="tryit-title">
+      <div class="tryit-head">
+        <div>
+          <h2 id="tryit-title">Run an agent now <span class="badge">1 click · no wallet</span></h2>
+          <p class="muted small">A new trading agent gets its own Hedera wallet, finds the researcher on ENS, decides if the report is worth it, and trades or refuses — real testnet transactions.</p>
+        </div>
+        <p id="tryit-status" class="tryit-status muted small">Looking up the researcher on ENS…</p>
+      </div>
+      <div class="tryit-controls">
+        <fieldset class="seg" aria-label="Token">
+          <legend>Token</legend>
+          <label><input type="radio" name="tok" value="SAFE" checked><span>SAFE <small>clean</small></span></label>
+          <label><input type="radio" name="tok" value="EXM"><span>EXM <small>risky</small></span></label>
+        </fieldset>
+        <fieldset class="seg" aria-label="Planned position">
+          <legend>Agent plans to invest</legend>
+          <label><input type="radio" name="plan" value="large" checked><span>100 HBAR <small>pays ≤ 15</small></span></label>
+          <label><input type="radio" name="plan" value="small"><span>30 HBAR <small>pays ≤ 4.5</small></span></label>
+        </fieldset>
+        <button id="tryit-run" class="tryit-run" type="button" disabled>Run an agent</button>
+      </div>
+      <div id="tryit-out" class="tryit-out" hidden>
+        <p id="tryit-result" class="tryit-result" role="status" aria-live="polite"></p>
+        <ol id="tryit-log" class="tryit-log"></ol>
+      </div>
     </section>
 
     <!-- How an agent decides: highlighted with the latest decision -->

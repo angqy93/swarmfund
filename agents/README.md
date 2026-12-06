@@ -51,7 +51,10 @@ Traders only trade on reports **less than 1 hour old**, so publish fresh ones ri
    - `withdraw --key TRADER_ALPHA_KEY`: alpha collects its rebates
    `.env.agents` must contain `TRADER_GAMMA_EXPOSURE_HBAR=50` for gamma's skip.
 
-For the judging window run the researcher with `npm run researcher -- --publish --republish-min 50` so reports never go stale (traders refuse reports older than 1 hour).
+For the judging window run the researcher with
+`npm run researcher -- --publish --republish-min 50 --demo`
+- `--republish-min 50` keeps reports fresh (traders refuse reports older than 1 hour).
+- `--demo` turns on the dashboard's **Run an agent** button: each click creates a brand-new agent wallet, funds it with 14 HBAR from the operator account (`HEDERA_OPERATOR_EVM_KEY`), and runs the real trader. Limits: one run at a time, 60 s cool-down, 40 runs in total, pauses if the operator drops below 60 HBAR (`DEMO_COOLDOWN_SEC`, `DEMO_MAX_RUNS`, `DEMO_FUND_HBAR`, `DEMO_MIN_OPERATOR_HBAR`). Visitor wallets are saved in `agents/data/visitors.json`.
 Both windows must stay open while judges use the live demo. Closing the Claude app does not stop them.
 
 ## Done when

@@ -82,6 +82,7 @@ How to use this file:
   6. ✅ Video script: `docs/demo-script.md` updated to the smart-buyer run order (gamma skips at 8, buys at 6).
 - **Before filming (anyone):** add an `ANTHROPIC_API_KEY` to `.env` and remove `AI_MODE=rules` from `.env.agents`, otherwise every decision is labelled "rules-only" — weak for the *Smartest* DeFi Agent prize.
 - **Before filming:** `.env.agents` needs `TRADER_GAMMA_EXPOSURE_HBAR=50` (gamma's skip); top up wallets with `npm run setup:agents`.
+- **Judging window:** run the researcher with `--publish --republish-min 50 --demo` (see `agents/README.md`) so the dashboard's **Run an agent** button works.
 - **C:** merge `HJ` into `main` once the 6 dashboard fixes above are done, then deploy → live demo URL (ENS prize requires it).
 - _(write here: what's blocked, who can unblock it)_
 

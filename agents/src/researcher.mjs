@@ -4,6 +4,7 @@
 //   node agents/researcher.mjs --publish     # analyse + publish fresh reports, then serve
 //   node agents/researcher.mjs               # serve previously published reports
 //   node agents/researcher.mjs --publish --republish-min 50   # judging window: keep reports < 1 h old
+//   add --demo to let website visitors launch a fresh agent with one click (see lib/demo.mjs)
 import fs from "node:fs";
 import path from "node:path";
 import express from "express";
@@ -14,6 +15,7 @@ import {
 import { analyzeToken, reportHash } from "./lib/research.mjs";
 import { summarize } from "./lib/ai.mjs";
 import { submitAudit } from "./lib/hcs.mjs";
+import { mountDemo } from "./lib/demo.mjs";
 
 const AGENT = "researcher";
 const STORE = path.join(AGENTS_DIR, "data", "reports.json");
@@ -91,7 +93,8 @@ async function publishAll() {
 const app = express();
 app.use((_, res, next) => { res.set("access-control-allow-origin", "*"); res.set("access-control-allow-headers", "*"); next(); });
 
-app.get("/health", (_, res) => res.json({ ok: true, agent: ensName, address: wallet.address }));
+app.get("/health", (_, res) => res.json({ ok: true, agent: ensName, address: wallet.address, demo: process.argv.includes("--demo") }));
+if (process.argv.includes("--demo")) mountDemo(app, { tokens: dep.tokens });
 
 // Public catalogue: metadata + live price, never the report content.
 app.get("/reports", async (_, res) => {
