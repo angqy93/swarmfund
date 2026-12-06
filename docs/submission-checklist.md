@@ -23,6 +23,7 @@
 - Repo: https://github.com/angqy93/swarmfund
 - Live demo: _(pending C3 — team deploys to the agreed domain)_
 - Video: _(pending C6)_
+- Cover image: open `dashboard/cover.html` (or `<live dashboard URL>/cover.html`) at 1200×630 and screenshot it
 - Marketplace on HashScan: https://hashscan.io/testnet/contract/0x6fB09aC2DfE3613b4c103D65937E2f33cda167DF
 - Alpha's swap tx: _(pending B4 — copy from the dashboard feed's "swap transaction" link)_
 - HCS topic: https://hashscan.io/testnet/topic/0.0.11755238

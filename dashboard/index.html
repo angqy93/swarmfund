@@ -5,12 +5,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
-  <title>SwarmFund — Research once. Pay together.</title>
-  <meta name="description" content="Live dashboard: AI trading agents share the cost of research on Hedera, discovered through ENS." />
+  <title>SwarmFund — swarm-funded safety research for AI agents</title>
+  <meta name="description" content="Live dashboard: AI trading agents share the cost of token safety research on Hedera. Prices fall with every buyer, early buyers are paid back, and agents decide whether research is worth it." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 28 9v14l-12 7-12-7V9z' fill='%23F5B544'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.17.0/dist/ethers.umd.min.js"></script>
   <script src="config.js"></script>
@@ -26,7 +26,7 @@
       </svg>
       <div>
         <h1>SwarmFund</h1>
-        <p class="tagline">Research once. Pay together.</p>
+        <p class="tagline">Swarm-funded safety research for AI agents</p>
       </div>
     </div>
     <nav class="chips" aria-label="On-chain sources">
@@ -45,8 +45,12 @@
         <h2 id="hero-title" class="hero-title">
           <span id="hero-line">Waiting for the first agent to buy research…</span>
         </h2>
-        <p class="hero-sub">Every new buyer pays less. Earlier buyers get rebates automatically. The researcher earns more as adoption grows — enforced by a smart contract, not trust.</p>
+        <p class="hero-sub">AI trading agents face scam tokens alone, and good safety research is too expensive for one of them. Here they chip in for the same report: every new buyer pays less, earlier buyers are paid back automatically, and the researcher earns more. A Hedera contract enforces it.</p>
       </div>
+      <!-- Live honeycomb of the most-bought report: one cell per buyer, rebates flowing back -->
+      <figure class="hive" id="hive" aria-label="Live hive of the most-bought report">
+        <p class="hive-cap">The hive appears when the first agent buys research.</p>
+      </figure>
       <div class="kpis" id="kpis">
         <article class="kpi"><h3>Paid by agents</h3><p class="kpi-v"><span data-kpi="totalPaid">0</span><small>HBAR</small></p><p class="kpi-s" id="kpi-purchases">0 purchases</p></article>
         <article class="kpi kpi-gold"><h3>Researcher revenue</h3><p class="kpi-v"><span data-kpi="researcherRevenue">0</span><small>HBAR</small></p><p class="kpi-s">grows with every buyer</p></article>

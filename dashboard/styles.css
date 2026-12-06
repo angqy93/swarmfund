@@ -1,15 +1,16 @@
-/* SwarmFund live dashboard — dark, projector-first, data-dense.
-   Colour meaning: gold = money / researcher · green = rebates, SWAP · red = REFUSE · ENS names in bold white (brand: gold is the only accent). */
+/* SwarmFund live dashboard — "hive at night": warm, projector-first, data-dense (see docs/brand.md).
+   Colour meaning: honey gold = money / researcher (the only accent) · green = rebates, SWAP · red = REFUSE / danger. */
 :root {
   color-scheme: dark;
-  --bg: #070a12;
-  --surface: #0e1320;
-  --surface-2: #141b2c;
-  --border: #1f2940;
-  --border-strong: #2c3a58;
-  --fg: #eef2f8;
-  --muted: #94a3b8;
+  --bg: #0d0a05;
+  --surface: #17120a;
+  --surface-2: #201910;
+  --border: #31271a;
+  --border-strong: #4a3b24;
+  --fg: #fbf3e2;
+  --muted: #b8a888;
   --gold: #f5b544;
+  --honey-hi: #ffd57e;
   --gold-soft: rgba(245, 181, 68, .14);
   --green: #34d399;
   --green-soft: rgba(52, 211, 153, .14);
@@ -19,6 +20,7 @@
   --violet-soft: rgba(245, 181, 68, .14);
   --radius: 14px;
   --font: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Unbounded", "Space Grotesk", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --ease: cubic-bezier(.2, .8, .2, 1);
 }
@@ -26,9 +28,11 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; min-height: 100vh; font: 16px/1.5 var(--font); color: var(--fg); background: var(--bg);
+  /* a warm glow over a faint honeycomb, so the page reads as a hive, not another crypto terminal */
   background-image:
-    radial-gradient(1200px 600px at 85% -10%, rgba(245, 181, 68, .08), transparent 60%),
-    radial-gradient(900px 500px at -10% 10%, rgba(52, 211, 153, .06), transparent 60%);
+    radial-gradient(1100px 620px at 78% -12%, rgba(245, 181, 68, .16), transparent 62%),
+    radial-gradient(800px 500px at -10% 30%, rgba(245, 181, 68, .05), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 66 0 50V18L28 2l28 16v32zM28 97V66' fill='none' stroke='%23f5b544' stroke-opacity='.05' stroke-width='1'/%3E%3C/svg%3E");
   background-attachment: fixed;
 }
 a { color: inherit; }
@@ -51,11 +55,11 @@ em { font-style: normal; }
 /* ---------------------------------------------------------------- top bar */
 .topbar {
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  padding: 14px clamp(16px, 3vw, 40px); background: rgba(7, 10, 18, .78); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border);
+  padding: 14px clamp(16px, 3vw, 40px); background: rgba(13, 10, 5, .8); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border);
 }
 .brand { display: flex; align-items: center; gap: 12px; }
 .logo { width: 36px; height: 36px; color: var(--gold); fill: var(--gold); }
-.brand h1 { font-size: 22px; letter-spacing: -.01em; }
+.brand h1 { font: 700 21px/1.1 var(--display); letter-spacing: -.01em; }
 .tagline { font-size: 13px; color: var(--muted); }
 .chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .chip {
@@ -73,12 +77,12 @@ a.chip:hover { color: var(--fg); border-color: var(--gold); }
 main { padding: 28px clamp(16px, 3vw, 40px) 16px; max-width: 1600px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 
 /* ---------------------------------------------------------------- hero + KPIs */
-.hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr); gap: 28px; align-items: end; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px 32px; align-items: center; }
 .eyebrow { font: 500 13px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
-.hero-title { font-size: clamp(28px, 3.1vw, 44px); line-height: 1.12; letter-spacing: -.02em; font-weight: 600; text-wrap: balance; }
+.hero-title { font: 600 clamp(26px, 2.7vw, 40px)/1.14 var(--display); letter-spacing: -.02em; text-wrap: balance; }
 .hero-title em { font-weight: 700; }
 .hero-sub { margin-top: 14px; color: var(--muted); max-width: 56ch; text-wrap: pretty; }
-.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.kpis { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .kpi {
   position: relative; overflow: hidden; padding: 18px 20px; background: linear-gradient(180deg, var(--surface-2), var(--surface));
   border: 1px solid var(--border); border-radius: var(--radius);
@@ -96,7 +100,7 @@ main { padding: 28px clamp(16px, 3vw, 40px) 16px; max-width: 1600px; margin: 0 a
 /* ---------------------------------------------------------------- cards */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
 .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-.card-head h2, .pipe-head h2 { font-size: 20px; display: flex; align-items: center; gap: 10px; }
+.card-head h2, .pipe-head h2 { font: 600 19px/1.2 var(--display); display: flex; align-items: center; gap: 10px; }
 .hint { font-size: 13px; color: var(--muted); }
 .badge { font: 600 11px var(--mono); letter-spacing: .08em; padding: 3px 8px; border-radius: 6px; background: var(--gold-soft); color: var(--gold); }
 .badge-ens { background: var(--violet-soft); color: var(--violet); }
@@ -294,3 +298,22 @@ tbody tr:hover { background: rgba(255, 255, 255, .03); }
 .tryit-log .ok { color: var(--green); }
 .tryit-log .bad { color: var(--red); }
 @media (max-width: 640px) { .tryit-run { margin-left: 0; width: 100%; } }
+
+/* ---------------------------------------------------------------- hero hive (live honeycomb of the most-bought report) */
+.hive { position: relative; margin: 0; min-height: 300px; }
+.hive svg { display: block; width: 100%; height: auto; overflow: visible; }
+.hive .cell { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 1.5; }
+.hive .cell-bought { fill: rgba(245, 181, 68, .18); stroke: var(--gold); }
+.hive .cell-first { fill: rgba(245, 181, 68, .32); stroke: var(--honey-hi); stroke-width: 2.5; }
+.hive .cell-next { fill: rgba(245, 181, 68, .06); stroke: var(--gold); stroke-dasharray: 5 5; animation: hive-pulse 2.4s ease-in-out infinite; }
+@keyframes hive-pulse { 50% { stroke-opacity: .35; fill-opacity: .2; } }
+.hive .cell-res { fill: var(--gold); stroke: var(--honey-hi); }
+.hive text { font-family: var(--font); text-anchor: middle; fill: var(--fg); }
+.hive .t-name { font-size: 13px; font-weight: 600; }
+.hive .t-val { font: 700 15px var(--mono); fill: var(--gold); }
+.hive .t-sched { font: 500 13px var(--mono); fill: var(--muted); }
+.hive .t-res { fill: #1a1206; font-weight: 700; font-size: 13px; }
+.hive .drop { fill: var(--honey-hi); }
+.hive-cap { margin-top: 6px; font-size: 13px; color: var(--muted); text-align: center; }
+.hive-cap b { color: var(--gold); }
+@media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hive { min-height: 0; } }

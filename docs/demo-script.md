@@ -6,7 +6,7 @@ Wording: say "the AI proposes" only if `ANTHROPIC_API_KEY` is set; in rules-only
 
 | Time | Show | Say |
 |---|---|---|
-| 0:00 | Title slide | Problem + one-liner (see `pitch.md`) |
+| 0:00 | **Dashboard hero: the live hive** (no title slide) | The hook from `pitch.md`: "Ten AI agents need the same safety check. Bought alone, $100. Together, $52, the researcher earns $30, and the first agent's cost falls to $3.47." Then the one-liner. |
 | 0:20 | Dashboard → ENS agent cards | "Every agent has an ENS name. Traders find the researcher by resolving `researcher.swarmfund-team42.eth`: its endpoint, payment contract and signing key all come from ENS, nothing is hard-coded." |
 | 0:40 | `npm run researcher -- --publish` | "The researcher analyses two tokens on Hedera, EXM and SAFE, and publishes signed reports on-chain." |
 | 1:00 | `trader --agent alpha --token SAFE` | "Alpha plans a 100 HBAR position, so a 10 HBAR report is worth it: BUY. It verifies the hash and signature, proposes SWAP, all 10 guardrails pass, the decision goes to HCS, and the swap executes." → HashScan tx |
