@@ -305,7 +305,7 @@ function priceChart(r) {
     bars += `<text class="x" x="${x + bw / 2}" y="${H - 8}">#${i}</text>`;
   }
   const label = `Price schedule for report ${r.reportId}: ${r.buyers.map((b) => `buyer ${b.number} paid ${hbar(b.paid)}, net ${hbar(b.net)}`).join("; ") || "no buyers yet"}. Next price ${hbar(r.currentPrice)} HBAR.`;
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" style="max-width:${W}px" role="img" aria-label="${esc(label)}"><line class="axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}</svg>`;
+  return `<div class="chart-scroll"><svg class="chart" viewBox="0 0 ${W} ${H}" style="width:${W}px" role="img" aria-label="${esc(label)}"><line class="axis" x1="0" x2="${W}" y1="${base}" y2="${base}"/>${bars}</svg></div>`;
 }
 
 function reportCard(r) {
@@ -399,17 +399,18 @@ function feedWithGroups(hcs, prev) {
   const flush = () => {
     if (run.length === 1) out.push(feedItem(run[0], prev && !prev.has(run[0].sequence)));
     else if (run.length > 1) {
-      const h = run[0], signed = run.every((x) => x.verified);
+      const h = run[0];
       out.push(`<li class="ev ev-pub"><span class="ev-icon">${icon("file")}</span>
         <div class="ev-main"><p class="ev-title">${who(h.body.agent)} published ${run.length} reports on ${[...new Set(run.map((x) => x.body.symbol))].map((sym) => `<b>${esc(sym)}</b>`).join(", ")}</p></div>
-        <div class="ev-side"><time datetime="${h.at.toISOString()}">${timeAgo(h.at)}</time>${signed ? "" : `<span class="sig bad">unverified</span>`}</div></li>`);
+        <div class="ev-side"><time datetime="${h.at.toISOString()}">${timeAgo(h.at)}</time></div></li>`);
     }
     run = [];
   };
   for (const h of hcs) {
-    if (h.body.type === "REPORT_PUBLISHED" && (!run.length || run[0].body.agent === h.body.agent)) { run.push(h); continue; }
+    const groupable = h.body.type === "REPORT_PUBLISHED" && h.verified; // a forged entry must never hide inside a signed group
+    if (groupable && (!run.length || run[0].body.agent === h.body.agent)) { run.push(h); continue; }
     flush();
-    if (h.body.type === "REPORT_PUBLISHED") run.push(h);
+    if (groupable) run.push(h);
     else out.push(feedItem(h, prev && !prev.has(h.sequence)));
   }
   flush();

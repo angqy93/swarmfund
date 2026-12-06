@@ -75,7 +75,6 @@ main { padding: 28px clamp(16px, 3vw, 40px) 16px; max-width: 1600px; margin: 0 a
 
 /* ---------------------------------------------------------------- hero + KPIs */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px 32px; align-items: center; }
-.eyebrow { font: 500 13px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
 .hero-title { font: 600 clamp(26px, 2.7vw, 40px)/1.14 var(--display); letter-spacing: -.02em; text-wrap: balance; }
 .hero-title em { font-weight: 700; }
 .hero-sub { margin-top: 14px; color: var(--muted); max-width: 56ch; text-wrap: pretty; }
@@ -100,7 +99,6 @@ main { padding: 28px clamp(16px, 3vw, 40px) 16px; max-width: 1600px; margin: 0 a
 .card-head h2, .pipe-head h2 { font: 600 19px/1.2 var(--display); display: flex; align-items: center; gap: 10px; }
 .hint { font-size: 13px; color: var(--muted); }
 .badge { font: 600 12px var(--font); padding: 3px 8px; border-radius: 10px; background: var(--gold-soft); color: var(--gold); }
-.badge-ens { background: var(--violet-soft); color: var(--violet); }
 .grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr); gap: 24px; align-items: start; }
 
 /* ---------------------------------------------------------------- pipeline */
@@ -458,7 +456,7 @@ details summary { cursor: pointer; color: var(--muted); }
 /* feed: routine "published a report" entries shrink to one quiet line, so agent decisions stand out */
 .ev-pub { background: none; border-color: transparent; border-left-color: var(--border-strong); padding: 6px 12px; align-items: center; }
 .ev-pub .ev-icon { width: 24px; height: 24px; background: none; color: var(--muted); }
-.ev-pub .ev-main > :not(.ev-title), .ev-pub .ev-side .seq, .ev-pub .ev-side > :not(time) { display: none; }
+.ev-pub .ev-main > :not(.ev-title), .ev-pub .ev-side .seq, .ev-pub .ev-side .sig.ok { display: none; } /* keep the "unverified" warning */
 .ev-pub .ev-title { font-size: 14px; color: var(--muted); }
 .ev-pub .ev-title b, .ev-pub .ev-title strong { color: var(--fg); }
 
@@ -470,3 +468,7 @@ details summary { cursor: pointer; color: var(--muted); }
 .opt > span { flex: 1; }
 .opt-price { font-family: var(--mono); white-space: nowrap; }
 .choose { scroll-margin-top: 80px; }
+
+/* the price chart keeps real text size; long histories scroll sideways like the tables */
+.chart-scroll { overflow-x: auto; }
+.chart-scroll .chart { max-width: none; }
