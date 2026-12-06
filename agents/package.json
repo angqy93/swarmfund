@@ -8,7 +8,8 @@
     "trader": "node src/trader.mjs",
     "withdraw": "node src/withdraw.mjs",
     "setup:ens": "node scripts/setup-ens.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "seed": "node scripts/seed-market.mjs"
   },
   "dependencies": {
     "ethers": "^6.13.0",

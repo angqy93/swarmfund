@@ -18,6 +18,7 @@
     "researcher": "npm run researcher -w agents --",
     "trader": "npm run trader -w agents --",
     "withdraw": "npm run withdraw -w agents --",
-    "add-tokens": "npm run add-tokens -w contracts"
+    "add-tokens": "npm run add-tokens -w contracts",
+    "seed": "npm run seed -w agents"
   }
 }
