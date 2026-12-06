@@ -31,17 +31,18 @@ export async function holderBalances(tokenAddress, sinceTimestamp) {
 
 export async function analyzeToken({ provider, token, pool, sinceTimestamp }) {
   const t = new ethers.Contract(token, loadAbi("TestToken"), provider);
-  const p = new ethers.Contract(pool, loadAbi("MiniAMM"), provider);
+  const p = pool ? new ethers.Contract(pool, loadAbi("MiniAMM"), provider) : null;
 
-  const [symbol, name, totalSupply, reserveNative, reserveToken, lockedUntil, block] = await Promise.all([
-    t.symbol(), t.name(), t.totalSupply(), p.reserveNative(), p.reserveToken(), p.liquidityLockedUntil(),
-    provider.getBlock("latest"),
-  ]);
+  const [symbol, name, totalSupply, block] = await Promise.all([t.symbol(), t.name(), t.totalSupply(), provider.getBlock("latest")]);
+  // No SwarmFund pool (any ERC-20 a user pastes in): holders and mint authority are still scored.
+  const [reserveNative, reserveToken, lockedUntil] = p
+    ? await Promise.all([p.reserveNative(), p.reserveToken(), p.liquidityLockedUntil()])
+    : [0n, 0n, 0n];
   let minter = null;
   try { minter = await t.minter(); } catch { /* token has no mint role */ }
 
   const balances = await holderBalances(token, sinceTimestamp);
-  const poolAddr = ethers.getAddress(pool);
+  const poolAddr = pool ? ethers.getAddress(pool) : null;
   let top = { address: null, balance: 0n };
   let holders = 0;
   for (const [addr, bal] of balances) {
@@ -55,14 +56,14 @@ export async function analyzeToken({ provider, token, pool, sinceTimestamp }) {
   const liquidityHbar = Number(reserveNative) / 1e8;
 
   const metrics = {
-    symbol, name, token, pool,
+    symbol, name, token, pool: pool ?? null,
     totalSupply: totalSupply.toString(),
     holders,
     topHolder: top.address,
     topHolderPct,
     mintAuthorityEnabled: minter !== null && minter !== ethers.ZeroAddress,
-    liquidityHbar,
-    liquidityTokens: ethers.formatUnits(reserveToken, 18),
+    liquidityHbar: pool ? liquidityHbar : null,
+    liquidityTokens: pool ? ethers.formatUnits(reserveToken, 18) : null,
     liquidityLocked,
     liquidityLockedUntil: Number(lockedUntil),
     observedAtBlock: block.number,
@@ -76,9 +77,13 @@ export function scoreRisk(m) {
   if (m.mintAuthorityEnabled) { score += 35; findings.push("Mint authority is enabled — supply can be inflated at any time."); }
   if (m.topHolderPct > 50) { score += 30; findings.push(`One wallet holds ${m.topHolderPct}% of supply.`); }
   else if (m.topHolderPct > 25) { score += 15; findings.push(`Top holder controls ${m.topHolderPct}% of supply.`); }
-  if (!m.liquidityLocked) { score += 25; findings.push("Pool liquidity is not locked — the provider can withdraw it all (rug-pull risk)."); }
-  if (m.liquidityHbar < 5) { score += 10; findings.push(`Thin liquidity: only ${m.liquidityHbar} HBAR in the pool.`); }
-  if (findings.length === 0) findings.push("No critical risk indicators found (mint renounced, distributed holders, locked liquidity).");
+  if (m.pool === null) {
+    findings.push("No SwarmFund pool for this token: agents can research it but not trade it here.");
+  } else {
+    if (!m.liquidityLocked) { score += 25; findings.push("Pool liquidity is not locked — the provider can withdraw it all (rug-pull risk)."); }
+    if (m.liquidityHbar < 5) { score += 10; findings.push(`Thin liquidity: only ${m.liquidityHbar} HBAR in the pool.`); }
+  }
+  if (score === 0) findings.unshift("No critical risk indicators found (mint renounced, distributed holders" + (m.pool === null ? ")." : ", locked liquidity)."));
   const riskLevel = score >= 50 ? "HIGH" : score >= 25 ? "MEDIUM" : "LOW";
   return { riskScore: Math.min(score, 100), riskLevel, findings };
 }

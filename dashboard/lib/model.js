@@ -41,9 +41,9 @@ export function buildReports(events, hcsEntries, nowSec) {
   const reports = new Map();
   for (const e of events.filter((e) => e.name === "ReportPublished")) {
     reports.set(String(e.reportId), {
-      reportId: String(e.reportId), researcher: e.researcher, tx: e.tx,
+      reportId: String(e.reportId), researcher: e.researcher, tx: e.tx, uri: e.uri ?? null, contentHash: e.contentHash ?? null,
       p0: e.initialPrice, pMin: e.minPrice, step: e.priceStep, expiresAt: e.expiresAt,
-      symbol: null, risk: null, score: null,
+      symbol: null, name: null, token: null, risk: null, score: null, at: null,
       researcherRevenue: 0n, protocol: 0n, buyers: [],
     });
   }
@@ -65,12 +65,16 @@ export function buildReports(events, hcsEntries, nowSec) {
     const r = reports.get(String(h.body.reportId));
     // The topic is open to anyone: only the report's on-chain researcher may label it.
     // (app.js additionally drops entries whose signature doesn't match body.agent.)
-    if (r && String(h.body.agent).toLowerCase() === String(r.researcher).toLowerCase() && (r.seq ?? -1) < h.sequence) Object.assign(r, { symbol: h.body.symbol ?? null, risk: h.body.risk ?? null, score: h.body.score ?? null, seq: h.sequence });
+    if (r && String(h.body.agent).toLowerCase() === String(r.researcher).toLowerCase() && (r.seq ?? -1) < h.sequence) Object.assign(r, {
+      symbol: h.body.symbol ?? null, name: h.body.name ?? null, token: h.body.token ?? null,
+      risk: h.body.risk ?? null, score: h.body.score ?? null, at: h.at ?? null, seq: h.sequence,
+    });
   }
 
   return [...reports.values()]
     .sort((a, b) => Number(a.reportId) - Number(b.reportId))
-    .map(({ expiresAt, seq, ...r }) => {
+    .map(({ seq, ...r }) => {
+      const { expiresAt } = r;
       const { p0, pMin, step } = r; // kept on the row: the chart draws the full price schedule
       const buyers = r.buyers.sort((a, b) => a.number - b.number).map((b) => {
         const earned = rebates.get(`${r.reportId}:${b.buyer.toLowerCase()}`) ?? 0n;

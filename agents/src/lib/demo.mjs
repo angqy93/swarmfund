@@ -10,7 +10,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { ethers } from "ethers";
-import { AGENTS_DIR, env, hederaProvider, log } from "./config.mjs";
+import { AGENTS_DIR, env, hederaProvider, log, serial } from "./config.mjs";
 
 const TRADER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "trader.mjs");
 const STORE = path.join(AGENTS_DIR, "data", "visitors.json");
@@ -18,7 +18,7 @@ const PLANS = { small: 30, large: 100 }; // planned position in HBAR → researc
 const MAX_LOG_LINES = 120;
 
 /** Accept a raw hex key or a DER key from portal.hedera.com. */
-function operatorKey() {
+export function operatorKey() {
   const k = [process.env.HEDERA_OPERATOR_EVM_KEY, process.env.HEDERA_OPERATOR_KEY]
     .map((v) => (v || "").trim().replace(/^0x/, ""))
     .find((v) => /^[0-9a-fA-F]+$/.test(v) && v.length >= 64);
@@ -113,8 +113,12 @@ export function mountDemo(app, { tokens }) {
       saveVisitors(); // key saved before funding, so leftover HBAR is never lost
       run.address = agent.address;
       push(`new agent ${name} · wallet ${agent.address}`);
-      const fund = await operator.sendTransaction({ to: agent.address, value: ethers.parseEther(fundHbar), gasLimit: 1_000_000 });
-      await fund.wait();
+      // Same wallet as the website faucet: one transaction at a time, so nonces never clash.
+      const fund = await serial(operator.address, async () => {
+        const tx = await operator.sendTransaction({ to: agent.address, value: ethers.parseEther(fundHbar), gasLimit: 1_000_000 });
+        await tx.wait();
+        return tx;
+      });
       push(`funded with ${fundHbar} HBAR — https://hashscan.io/testnet/transaction/${fund.hash}`);
 
       // 2. Run the real trader with its own key and the visitor's chosen plan.

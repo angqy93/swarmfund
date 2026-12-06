@@ -229,7 +229,10 @@ function reportCard(r) {
   </article>`;
 }
 
-function renderReports(reports) {
+function renderReports(all) {
+  // With many tokens and sellers, the live view shows the reports agents are actually buying.
+  const bought = all.filter((r) => r.buyers.length);
+  const reports = (bought.length ? bought : all).slice().sort((a, b) => Number(b.reportId) - Number(a.reportId)).slice(0, 6);
   render("reports", [reports, [...ensByAddress]], () => (reports.length ? reports.map(reportCard).join("")
     : empty("file", "No reports published yet", "The researcher agent analyses EXM and SAFE, then publishes signed reports here.")));
 }
@@ -340,7 +343,8 @@ function agentCard(p) {
 
 function renderAgents(profiles) {
   const researcher = profiles.find((p) => p.role === "researcher" && /^https:\/\//.test(p.url ?? ""));
-  demo.base = researcher ? researcher.url.replace(/\/+$/, "") : null; // discovered via ENS, not hard-coded
+  // Discovered via ENS; config's researcherUrl is only a fallback while Sepolia is unreachable.
+  demo.base = researcher ? researcher.url.replace(/\/+$/, "") : cfg.researcherUrl ?? null;
   ensByAddress = new Map();
   for (const p of profiles) for (const a of [p.address, p.hederaEvm]) if (a) ensByAddress.set(a.toLowerCase(), p.name);
   render("agents", profiles, () => profiles.map(agentCard).join(""));
@@ -415,7 +419,7 @@ async function pollRun() {
 }
 
 $("tryit-run").addEventListener("click", async () => {
-  const token = document.querySelector('input[name="tok"]:checked').value;
+  const token = $("tryit-token").value;
   const plan = document.querySelector('input[name="plan"]:checked').value;
   $("tryit-run").disabled = true;
   $("tryit-status").textContent = "Starting…";
@@ -438,7 +442,7 @@ const fail = (id, what, e) => {
 
 async function refresh() {
   const evP = fetchEvents(), hcsP = fetchHcs(), agP = fetchAgents();
-  await agP.then(renderAgents, (e) => fail("agents", "ENS profiles", e)); // first, so names label everything else
+  await agP.then(renderAgents, (e) => { fail("agents", "ENS profiles", e); demo.base ??= cfg.researcherUrl ?? null; }); // first, so names label everything else
   refreshDemoStatus();
   const [ev, hcs] = await Promise.allSettled([evP, hcsP]);
   const msgs = hcs.status === "fulfilled" ? hcs.value : [];
@@ -446,6 +450,8 @@ async function refresh() {
     const reports = buildReports(ev.value, msgs.filter((h) => h.verified), Math.floor(Date.now() / 1000));
     renderEconomics(reports);
     renderReports(reports);
+    // Share one fetch with the market / sell / wallet views (market.js).
+    window.dispatchEvent(new CustomEvent("sf:data", { detail: { reports, hcs: msgs, ensByAddress, base: demo.base } }));
   } else fail("reports", "marketplace events", ev.reason);
   let fresh = 0;
   if (hcs.status === "fulfilled") { fresh = renderFeed(msgs); renderPipeline(msgs); } else fail("feed", "the HCS feed", hcs.reason);
@@ -453,6 +459,11 @@ async function refresh() {
   document.body.classList.toggle("is-stale", !ok);
   $("status").textContent = ok ? `Live · updated ${new Date().toLocaleTimeString()}${fresh ? ` · ${fresh} new event${fresh > 1 ? "s" : ""}` : ""}` : "Reconnecting…";
 }
+
+$("tryit-token").innerHTML = (cfg?.tokens ?? []).map((t) => `<option value="${esc(t.symbol)}"${t.symbol === "SAFE" ? " selected" : ""}>${esc(t.symbol)} · ${esc(t.name ?? t.symbol)}</option>`).join("");
+
+// The market tab (market.js) asks for a refresh after the user buys or publishes.
+window.addEventListener("sf:refresh", () => refresh());
 
 if (!cfg?.marketplace || /^0x0{40}$/.test(cfg.marketplace)) {
   $("status").textContent = "config.js missing — run the deploy scripts";

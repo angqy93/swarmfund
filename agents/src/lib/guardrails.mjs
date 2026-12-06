@@ -31,7 +31,7 @@ export function evaluate({ chainId, proposal, report, verification, market, poli
   const add = (name, pass, detail) => checks.push({ name, pass: Boolean(pass), detail });
 
   add("testnet-only", chainId === 296n, `chainId=${chainId}`);
-  add("report-signature", verification.signatureValid, verification.signatureValid ? "signed by ENS-registered researcher" : "signature mismatch");
+  add("report-signature", verification.signatureValid, verification.signatureValid ? (verification.sellerIsEnsResearcher === false ? "signed by the on-chain seller" : "signed by ENS-registered researcher") : "signature mismatch");
   add("report-hash-onchain", verification.hashMatches, verification.hashMatches ? "matches on-chain hash" : "content differs from on-chain hash");
   const ageSec = Math.round((Date.now() - Date.parse(report.generatedAt)) / 1000);
   add("report-fresh", ageSec <= policy.maxReportAgeSec, `${ageSec}s old (max ${policy.maxReportAgeSec}s)`);
