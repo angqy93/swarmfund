@@ -104,3 +104,12 @@ test("browser and server agree on the analyser evidence", async () => {
   const report = { ...x, metrics: { a: 1, analyser: { riskLevel: "LOW", riskScore: 0, at: "t", signature: sig } } };
   assert.equal(browser.evidenceSigner(ethers, report), w.address);
 });
+
+test("website sellers must explain their verdict", () => {
+  const seller = "0x1111111111111111111111111111111111111111";
+  const base = { version: 1, chain: "hedera-testnet", symbol: "SAFE", token: TOKENS[0].token, riskLevel: "LOW", findings: ["x"], researcher: seller, generatedAt: new Date().toISOString() };
+  assert.match(checkReport({ ...base, analystNote: "safe" }, seller, { requireNote: true }), /explain your verdict/);
+  assert.match(checkReport({ ...base, analystNote: "good ".repeat(20) }, seller, { requireNote: true }), /explain your verdict/);
+  assert.equal(checkReport({ ...base, analystNote: "One wallet holds 60% and the pool unlocks in 30 days, fine for a quick trade only." }, seller, { requireNote: true }), null);
+  assert.equal(checkReport(base, seller), null); // the ENS researcher's own reports carry findings + summary instead
+});

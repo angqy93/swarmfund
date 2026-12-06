@@ -557,3 +557,4 @@ td.num .muted.small { font-family: var(--font); }
   .act-cell .btn { min-width: 0; }
 }
 @media (max-width: 600px) { .tabs .tab { padding: 7px 10px; white-space: nowrap; } .tabs { overflow-x: auto; } }
+.warn { display: block; color: var(--gold); background: var(--gold-soft); border: 1px solid rgba(245, 181, 68, .35); border-radius: 8px; padding: 8px 10px; }

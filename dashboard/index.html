@@ -55,7 +55,7 @@
             <input id="market-q" type="text" autocomplete="off" spellcheck="false" placeholder="Token symbol, or any Hedera token id: 0.0.12345 / 0x…" />
             <button type="submit">Check token</button>
           </form>
-          <p class="try muted small">Try <button type="button" class="link" data-try="SAFE">SAFE</button> · <button type="button" class="link" data-try="TPEPE">TPEPE</button> · <button type="button" class="link" data-try="0.0.429274">0.0.429274</button> <span>(testnet USDC, any Hedera token works)</span></p>
+          <p class="try muted small">Try <button type="button" class="link" data-try="SAFE">SAFE</button> · <button type="button" class="link" data-try="TPEPE">TPEPE</button> · <button type="button" class="link" data-try="0.0.429274">USDC</button> <span>(a real Hedera token, id 0.0.429274 — paste any token id)</span></p>
         </div>
       </div>
       <div id="guide"></div>
@@ -99,8 +99,9 @@
               <label><input type="radio" name="verdict" value="MEDIUM"><span class="v-medium">MEDIUM</span></label>
               <label><input type="radio" name="verdict" value="HIGH"><span class="v-high">HIGH</span></label>
             </fieldset>
-            <label class="field">Analyst note <small class="muted">(optional, buyers see it — max 800 characters)</small>
-              <textarea id="sell-note" maxlength="800" rows="3" placeholder="What you checked, what worries you, what you'd watch next…"></textarea></label>
+            <label class="field">Why this verdict? <small class="muted">(required — this is what buyers pay for)</small>
+              <textarea id="sell-note" maxlength="800" rows="4" placeholder="E.g. “One wallet holds 60% and the pool unlocks in 30 days. Fine for a quick trade, too risky to hold. I'd watch the team wallet.”"></textarea>
+              <span id="sell-note-count" class="small muted"></span></label>
             <h3 class="step-h"><span class="n">3</span> Price</h3>
             <div class="price-grid">
               <label class="field">First buyer pays <span class="unit"><input id="sell-p0" type="number" min="0.5" step="0.5" value="10"> HBAR</span></label>

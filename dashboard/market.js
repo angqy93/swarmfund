@@ -333,7 +333,7 @@ function renderSellChips(list) {
   const picks = list.filter((r) => r.tradable).slice(0, 6).map((r) => r.symbol);
   if (!picks.length) return;
   el.dataset.done = "1";
-  el.innerHTML = `Quick pick: ${picks.map((sym) => `<button type="button" class="link" data-pick="${esc(sym)}">${esc(sym)}</button>`).join(" · ")} · <button type="button" class="link" data-pick="0.0.429274">0.0.429274</button>`;
+  el.innerHTML = `Quick pick: ${picks.map((sym) => `<button type="button" class="link" data-pick="${esc(sym)}">${esc(sym)}</button>`).join(" · ")} <span>— or paste any Hedera token id</span>`;
 }
 
 function findRow(key) {
@@ -405,6 +405,7 @@ function renderDetail() {
         <span><b>Report #${esc(r.reportId)}</b> by ${who(r.researcher, true)}, <span class="muted">${esc(ago(r.at))}</span><br>
         <span class="small muted">${r.buyers.length} buyer${r.buyers.length === 1 ? "" : "s"} so far, you'd be buyer #${r.nextPurchase}, later buyers pay ${hbar(priceAt(r.p0, r.pMin, r.step, r.nextPurchase + 1))} → ${hbar(priceAt(r.p0, r.pMin, r.step, r.nextPurchase + 2))}</span></span>
         <b class="opt-price">${hbar(r.currentPrice)} HBAR</b></label>`).join("")}
+      <p class="small" id="choose-warn"></p>
       <p class="small" id="choose-sum"></p>
       <div class="rep-actions"><button type="submit" class="btn btn-gold">Confirm purchase</button><button type="button" class="btn" data-cancel>Cancel</button></div>
     </form>` : "";
@@ -566,10 +567,18 @@ function chooseReport(reportId) {
   updateChooseSummary();
 }
 
+const buyableVerified = () => [...document.querySelectorAll('#choose input[name="pick"]')]
+  .some((i) => { const x = S.reports.find((r) => String(r.reportId) === i.value); return x && S.verified.has(String(x.researcher).toLowerCase()); });
+
 function updateChooseSummary() {
   const id = document.querySelector('#choose input[name="pick"]:checked')?.value;
   const r = id && S.reports.find((x) => String(x.reportId) === id);
   if (!r || !$("choose-sum")) return;
+  const verified = S.verified.has(String(r.researcher).toLowerCase());
+  const record = S.reports.filter((x) => String(x.researcher).toLowerCase() === String(r.researcher).toLowerCase());
+  const sales = record.reduce((n, x) => n + x.buyers.length, 0);
+  $("choose-warn").innerHTML = verified ? ""
+    : `<span class="warn">⚠ <b>New seller</b> — ${record.length} report${record.length === 1 ? "" : "s"}, ${sales} sale${sales === 1 ? "" : "s"} so far, no ENS identity. The facts in their report are checked by the SwarmFund analyser, but the verdict is their own opinion.${buyableVerified() ? " A report from a verified seller is also available above." : ""}</span>`;
   $("choose-sum").innerHTML = `You pay <b class="gold">${hbar(r.currentPrice)} HBAR</b> now for report #${esc(r.reportId)}. As later buyers arrive you get up to <b class="green">${hbar(r.currentPrice)} HBAR</b> back (40% of each later sale, split among earlier buyers).`
     + (S.balance !== null ? ` <span class="muted">Your balance: ${fmtH(S.balance)} HBAR.</span>` : "");
 }
@@ -671,16 +680,28 @@ $("market-search").addEventListener("submit", (ev) => {
 // ------------------------------------------------------------------ sell
 function selectedVerdict() { return document.querySelector('input[name="verdict"]:checked')?.value; }
 
+/** A verdict without reasons is worth nothing to a buyer: sellers must explain it (same rule as the server). */
+const NOTE_MIN = 60;
+const noteProblem = (t) => {
+  const v = String(t ?? "").trim();
+  if (v.length < NOTE_MIN) return `${NOTE_MIN - v.length} more characters needed — say what you checked and why`;
+  if (new Set(v.toLowerCase().match(/[a-z0-9]+/g) ?? []).size < 8) return "write real reasons (at least 8 different words)";
+  return null;
+};
+
 function renderSchedule() {
   const p0 = Number($("sell-p0").value), step = Number($("sell-step").value), min = Number($("sell-min").value);
-  const ok = p0 > 0 && min > 0 && min <= p0 && step >= 0;
+  const note = noteProblem($("sell-note").value);
+  $("sell-note-count").textContent = note ?? "✓ good — buyers will see this";
+  $("sell-note-count").className = `small ${note ? "muted" : "green"}`;
+  const ok = p0 > 0 && min > 0 && min <= p0 && step >= 0 && !note;
   const seq = ok ? [1, 2, 3, 4, 5].map((n) => fmtH(Math.max(min, p0 - step * (n - 1)))) : [];
   $("sell-schedule").textContent = ok
     ? `Buyers pay ${seq.join(" → ")} … HBAR. You get 90% of the first sale and 50% of every later one; 40% goes back to earlier buyers.`
-    : "The floor must be above 0 and not above the first price.";
+    : note ? "Explain your verdict to publish." : "The floor must be above 0 and not above the first price.";
   $("sell-go").disabled = !ok;
 }
-["sell-p0", "sell-step", "sell-min"].forEach((id) => $(id).addEventListener("input", renderSchedule));
+["sell-p0", "sell-step", "sell-min", "sell-note"].forEach((id) => $(id).addEventListener("input", renderSchedule));
 
 $("sell-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();

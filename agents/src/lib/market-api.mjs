@@ -61,7 +61,8 @@ export function checkAttestation(report, analyserAddress, maxAgeSec = 6 * 3600) 
 }
 
 /** What a seller may put in a report. Returns an error message, or null if the report is acceptable. */
-export function checkReport(report, seller) {
+export const NOTE_MIN = 60;
+export function checkReport(report, seller, { requireNote = false } = {}) {
   if (!report || typeof report !== "object") return "report missing";
   if (Buffer.byteLength(JSON.stringify(report)) > 16_000) return "report too large";
   if (report.chain !== "hedera-testnet") return "report.chain must be hedera-testnet";
@@ -71,6 +72,12 @@ export function checkReport(report, seller) {
   if (!["LOW", "MEDIUM", "HIGH"].includes(report.riskLevel)) return "report.riskLevel must be LOW, MEDIUM or HIGH";
   if (!Array.isArray(report.findings) || report.findings.length > 15 || !report.findings.every((f) => str(f, 400))) return "report.findings invalid";
   if (report.analystNote != null && !str(report.analystNote, 800)) return "analyst note too long (800 characters max)";
+  if (requireNote) {
+    const n = String(report.analystNote ?? "").trim();
+    if (n.length < NOTE_MIN || new Set(n.toLowerCase().match(/[a-z0-9]+/g) ?? []).size < 8) {
+      return `explain your verdict: at least ${NOTE_MIN} characters and 8 different words`;
+    }
+  }
   if (Number.isNaN(Date.parse(report.generatedAt))) return "report.generatedAt invalid";
   return null;
 }
@@ -172,7 +179,7 @@ export function mountMarketApi(app, { dep, market, wallet, store, keep, publishO
       const onChain = await market.getReport(id);
       const seller = onChain.researcher;
       if (seller === ethers.ZeroAddress) return fail(res, 404, "report not on-chain");
-      const bad = checkReport(report, seller) ?? checkAttestation(report, wallet.address);
+      const bad = checkReport(report, seller, { requireNote: true }) ?? checkAttestation(report, wallet.address);
       if (bad) return fail(res, 400, bad);
       if (!listSellerLimit(seller.toLowerCase()) || !listIpLimit(clientIp(req))) return fail(res, 429, "listing limit reached — try again later");
       const contentHash = reportHash(report);
