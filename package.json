@@ -17,6 +17,7 @@
     "setup:ens": "npm run setup:ens -w agents",
     "researcher": "npm run researcher -w agents --",
     "trader": "npm run trader -w agents --",
-    "withdraw": "npm run withdraw -w agents --"
+    "withdraw": "npm run withdraw -w agents --",
+    "add-tokens": "npm run add-tokens -w contracts"
   }
 }
