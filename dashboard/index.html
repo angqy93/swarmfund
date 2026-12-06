@@ -52,10 +52,10 @@
           <p class="hero-sub">Every report is sold on-chain at a falling price: each new buyer pays less, and earlier buyers get paid back automatically. Humans and AI agents buy from the same market.</p>
           <form id="market-search" class="search" role="search">
             <label for="market-q" class="sr">Find a token</label>
-            <input id="market-q" type="text" autocomplete="off" spellcheck="false" placeholder="Token symbol, or any Hedera token id: 0.0.12345 / 0x…" />
+            <input id="market-q" type="text" autocomplete="off" spellcheck="false" placeholder="Search a token, e.g. SAFE or USDC" />
             <button type="submit">Check token</button>
           </form>
-          <p class="try muted small">Try <button type="button" class="link" data-try="SAFE">SAFE</button> · <button type="button" class="link" data-try="TPEPE">TPEPE</button> · <button type="button" class="link" data-try="0.0.429274">USDC</button> <span>(a real Hedera token, id 0.0.429274 — paste any token id)</span></p>
+          <p class="try muted small">Try <button type="button" class="link" data-try="SAFE">SAFE</button> · <button type="button" class="link" data-try="TPEPE">TPEPE</button> · <button type="button" class="link" data-try="USDC">USDC</button> <span>(any token on Hedera works)</span></p>
         </div>
       </div>
       <div id="guide"></div>
@@ -85,7 +85,7 @@
         <form id="sell-form" class="card sell-form">
           <h3 class="step-h"><span class="n">1</span> Pick a token</h3>
           <div class="row">
-            <input id="sell-token" list="token-list" type="text" autocomplete="off" spellcheck="false" placeholder="Symbol, 0.0.12345 or 0x…" required />
+            <input id="sell-token" list="token-list" type="text" autocomplete="off" spellcheck="false" placeholder="Token symbol, e.g. SAFE" required />
             <datalist id="token-list"></datalist>
             <button id="sell-analyse" type="submit" class="btn">Analyse</button>
           </div>

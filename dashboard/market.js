@@ -333,7 +333,7 @@ function renderSellChips(list) {
   const picks = list.filter((r) => r.tradable).slice(0, 6).map((r) => r.symbol);
   if (!picks.length) return;
   el.dataset.done = "1";
-  el.innerHTML = `Quick pick: ${picks.map((sym) => `<button type="button" class="link" data-pick="${esc(sym)}">${esc(sym)}</button>`).join(" · ")} <span>— or paste any Hedera token id</span>`;
+  el.innerHTML = `Quick pick: ${picks.map((sym) => `<button type="button" class="link" data-pick="${esc(sym)}">${esc(sym)}</button>`).join(" · ")}`;
 }
 
 function findRow(key) {
@@ -661,20 +661,24 @@ async function requestReport(token, btn) {
 }
 
 // ------------------------------------------------------------------ search
+/** Well-known Hedera testnet tokens people search by name rather than by id. */
+const KNOWN = { USDC: "0.0.429274" };
+const resolveName = (q) => KNOWN[String(q).trim().toUpperCase()] ?? String(q).trim();
 $("market-search").addEventListener("submit", (ev) => {
   ev.preventDefault();
-  const q = $("market-q").value.trim();
+  const typed = $("market-q").value.trim();
+  const q = resolveName(typed);
   if (!q) return;
-  const row = findRow(q);
+  const row = findRow(typed) ?? findRow(q);
   if (row) { $("market-found").innerHTML = ""; return openDetail(row.token ?? row.symbol); }
   const looksLikeToken = /^0\.0\.\d+$/.test(q) || ethers.isAddress(q);
   $("market-found").innerHTML = looksLikeToken
     ? `<div class="card found">
-        <p><b class="mono">${esc(q)}</b> has no research yet.</p>
+        <p><b>${esc(typed.toUpperCase() in KNOWN ? typed.toUpperCase() : typed)}</b> has no research yet.</p>
         <p class="muted small">Ask the SwarmFund researcher agent to analyse it (admin, mint, freeze and wipe keys, fees, holder concentration, liquidity) and list a report you can buy — or research it yourself and sell your verdict.</p>
         <div class="rep-actions"><button class="btn btn-gold" data-request="${esc(q)}">Ask the researcher agent</button>
-        <a class="btn" href="#sell" data-sell="${esc(q)}">Research &amp; sell it myself</a></div></div>`
-    : `<div class="card found"><p>No token matches “${esc(q)}”. Try a symbol from the list, or paste a Hedera token id like <span class="mono">0.0.429274</span>.</p></div>`;
+        <a class="btn" href="#sell" data-sell="${esc(typed)}">Research &amp; sell it myself</a></div></div>`
+    : `<div class="card found"><p>No token matches “${esc(q)}”. Try a symbol from the list, such as SAFE or USDC.</p></div>`;
 });
 
 // ------------------------------------------------------------------ sell
@@ -705,7 +709,7 @@ function renderSchedule() {
 
 $("sell-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const token = $("sell-token").value.trim();
+  const token = resolveName($("sell-token").value);
   if (!token) return;
   $("sell-publish").hidden = true;
   $("sell-draft").hidden = true;
